@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /student/
+
+Sitemap: https://nithin-yelamati.github.io/nithins-coding-lab/sitemap.xml
