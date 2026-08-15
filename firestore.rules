@@ -1,0 +1,36 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.uid == "eQsh8DBOfcUkwYDK2dwGLhqRfr33";
+    }
+
+    function isStudent(uid) {
+      return request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider == "anonymous";
+    }
+
+    match /participants/{uid} {
+      allow read: if isAdmin() || isStudent(uid);
+      allow create, update: if isStudent(uid);
+      allow delete: if false;
+
+      match /questions/{qid} {
+        allow read: if isAdmin() || isStudent(uid);
+        allow create, update: if isStudent(uid);
+        allow delete: if false;
+      }
+    }
+
+    // Public question content can be read by signed-in students.
+    // Only the owner can create, edit, or delete questions.
+    match /questions/{qid} {
+      allow read: if request.auth != null;
+      allow create, update, delete: if isAdmin();
+    }
+  }
+}

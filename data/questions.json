@@ -1,0 +1,68 @@
+[
+  {
+    "qid": "PY001",
+    "title": "Variables and Output",
+    "topic": "Basics",
+    "difficulty": "Easy",
+    "description": "<p>Create two variables, <code>name</code> and <code>age</code>, and print them in the format shown in the example.</p>",
+    "example": "name = \"Nithin\"\\nage = 21\\nOutput:\\nNithin\\n21",
+    "expectedOutput": "Nithin\n21",
+    "constraints": ["Use two variables.", "Print each value on a separate line."],
+    "starterCode": "name = \"Nithin\"\\nage = 21\\nprint(name)\\nprint(age)"
+  },
+  {
+    "qid": "PY002",
+    "title": "Even or Odd",
+    "topic": "Conditions",
+    "difficulty": "Easy",
+    "description": "<p>Given the variable <code>number</code>, print <code>Even</code> when it is divisible by 2; otherwise print <code>Odd</code>.</p>",
+    "example": "number = 14\\nOutput:\\nEven",
+    "expectedOutput": "Even",
+    "constraints": ["Use the modulo operator.", "Do not change the value of number."],
+    "starterCode": "number = 14\\n\\n# Write your solution below"
+  },
+  {
+    "qid": "PY003",
+    "title": "Sum of a List",
+    "topic": "Lists",
+    "difficulty": "Easy",
+    "description": "<p>Calculate and print the sum of all values in <code>numbers</code>.</p>",
+    "example": "numbers = [4, 7, 2, 9]\\nOutput:\\n22",
+    "expectedOutput": "22",
+    "constraints": ["Use a loop or Python's built-in sum function."],
+    "starterCode": "numbers = [4, 7, 2, 9]\\n\\n# Print the sum"
+  },
+  {
+    "qid": "PY004",
+    "title": "Count Vowels",
+    "topic": "Strings",
+    "difficulty": "Medium",
+    "description": "<p>Count how many vowels occur in <code>text</code> and print the count.</p>",
+    "example": "text = \"python coding\"\\nOutput:\\n3",
+    "expectedOutput": "3",
+    "constraints": ["Count a, e, i, o and u.", "Treat uppercase and lowercase vowels equally."],
+    "starterCode": "text = \"python coding\"\\n\\n# Count the vowels"
+  },
+  {
+    "qid": "PY005",
+    "title": "Reverse a String",
+    "topic": "Strings",
+    "difficulty": "Medium",
+    "description": "<p>Print <code>text</code> in reverse order.</p>",
+    "example": "text = \"python\"\\nOutput:\\nnohtyp",
+    "expectedOutput": "nohtyp",
+    "constraints": ["Keep the original text unchanged."],
+    "starterCode": "text = \"python\"\\n\\n# Print the reversed text"
+  },
+  {
+    "qid": "PY006",
+    "title": "Find the Largest",
+    "topic": "Lists",
+    "difficulty": "Medium",
+    "description": "<p>Print the largest value from <code>numbers</code>.</p>",
+    "example": "numbers = [12, 4, 27, 8]\\nOutput:\\n27",
+    "expectedOutput": "27",
+    "constraints": ["Do not sort the list."],
+    "starterCode": "numbers = [12, 4, 27, 8]\\n\\n# Find and print the largest value"
+  }
+]

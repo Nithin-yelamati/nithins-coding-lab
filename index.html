@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Nithin's Coding Lab - browser-based Python practice platform">
+  <title>Nithin's Coding Lab</title>
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/app.css?v=human-ui-2">
+</head>
+<body class="landing-body">
+  <main class="landing-shell">
+    <section class="hero-card">
+      <div class="brand-mark">PY</div>
+      <p class="eyebrow">NITHIN'S CODING LAB</p>
+      <h1>Learn Python.<br><span>Build by solving.</span></h1>
+      <p class="hero-copy">Practice Python problems directly in your browser. No account or password required.</p>
+      <form id="nameForm" class="name-form">
+        <label for="participantName">Your name</label>
+        <input id="participantName" name="name" autocomplete="name" maxlength="60" placeholder="Enter your name" required>
+        <button class="primary-btn" type="submit">Start Coding <span>→</span></button>
+      </form>
+      <p id="landingStatus" class="muted"></p>
+    </section>
+    <aside class="landing-side">
+      <div class="feature">
+        <span>01</span><div><strong>Practice</strong><p>Curated Python questions from basics to problem solving.</p></div>
+      </div>
+      <div class="feature">
+        <span>02</span><div><strong>Run</strong><p>Execute Python in your browser using Pyodide.</p></div>
+      </div>
+      <div class="feature">
+        <span>03</span><div><strong>Track</strong><p>Your progress is saved automatically while you solve.</p></div>
+      </div>
+    </aside>
+  </main>
+  <footer class="landing-footer">Nithin's Coding Lab · Built for focused practice</footer>
+  <script type="module" src="js/landing.js"></script>
+</body>
+</html>

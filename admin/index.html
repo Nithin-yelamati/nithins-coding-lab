@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Owner Dashboard · Nithin's Coding Lab</title>
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/admin.css">
+  <link rel="stylesheet" href="../css/app.css?v=human-ui-final">
+</head>
+<body class="app-body">
+  <div id="adminLogin" class="admin-login">
+    <div class="admin-card">
+      <div class="brand-mark">PY</div>
+      <p class="eyebrow">OWNER ACCESS</p>
+      <h1>Dashboard</h1>
+      <p class="muted">Sign in with the Firebase admin account configured for this project.</p>
+      <form id="adminLoginForm">
+        <input id="adminEmail" type="email" placeholder="Admin email" required>
+        <input id="adminPassword" type="password" placeholder="Password" required>
+        <button class="primary-btn" type="submit">Sign in</button>
+      </form>
+      <p id="adminError" class="error-text"></p>
+    </div>
+  </div>
+
+  <div id="adminApp" class="admin-app hidden">
+    <header class="topbar">
+      <a class="brand" href="../">Nithin's <span>Coding Lab</span></a>
+      <div class="topbar-right"><span id="adminEmailLabel" class="student-pill"></span><button id="signOut" class="ghost-btn">Sign out</button></div>
+    </header>
+    <main class="admin-main">
+      <div class="admin-title"><div><p class="eyebrow">OWNER DASHBOARD</p><h1>Participant activity</h1><p class="muted">Students are grouped by name, so multiple sessions from the same student appear as one participant.</p></div><button id="refreshData" class="secondary-btn">Refresh</button></div>
+      <section class="stats-grid">
+        <div class="stat-card"><span>Participants</span><strong id="statParticipants">0</strong></div>
+        <div class="stat-card"><span>Active today</span><strong id="statActive">0</strong></div>
+        <div class="stat-card"><span>Problems solved</span><strong id="statSolved">0</strong></div>
+        <div class="stat-card"><span>Avg. completion</span><strong id="statCompletion">0%</strong></div>
+      </section>
+      <section class="table-card question-manager">
+        <div class="table-head"><div><p class="eyebrow">QUESTION BANK</p><h2>Manage questions</h2><p class="muted small-note">Questions are stored in Firestore so changes appear for students without editing GitHub files.</p></div><div class="question-manager-actions"><button id="seedQuestions" class="secondary-btn">Import starter questions</button><button id="openQuestionForm" class="primary-btn small">+ Add question</button></div></div>
+        <div id="questionForm" class="question-form hidden">
+          <div class="form-grid">
+            <label>Question ID<input id="qId" maxlength="30" placeholder="PY007"></label>
+            <label>Title<input id="qTitle" maxlength="120" placeholder="Check Prime Number"></label>
+            <label>Topic<input id="qTopic" maxlength="50" placeholder="Loops"></label>
+            <label>Difficulty<select id="qDifficulty"><option>Easy</option><option>Medium</option><option>Hard</option></select></label>
+          </div>
+          <label>Description<textarea id="qDescription" rows="4" placeholder="Write the problem description. Basic HTML is allowed."></textarea></label>
+          <div class="form-grid two">
+            <label>Example<textarea id="qExample" rows="4" placeholder="Input: ...
+Output: ..."></textarea></label>
+            <label>Expected output<textarea id="qExpected" rows="4" placeholder="Used by the current demo judge."></textarea></label>
+          </div>
+          <label>Constraints<textarea id="qConstraints" rows="3" placeholder="One constraint per line"></textarea></label>
+          <label>Starter code<textarea id="qStarter" rows="7" class="code-input" placeholder="# Write your solution here"></textarea></label>
+          <div class="form-actions"><button id="cancelQuestion" class="ghost-btn">Cancel</button><button id="saveQuestion" class="primary-btn">Save question</button></div>
+          <p id="questionFormError" class="error-text"></p>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>ID</th><th>Question</th><th>Topic</th><th>Difficulty</th><th>Action</th></tr></thead><tbody id="questionsTable"></tbody></table></div>
+      </section>
+
+      <section class="table-card">
+        <div class="table-head"><h2>Participants</h2><input id="searchParticipants" placeholder="Search name…"></div>
+        <div class="table-wrap"><table><thead><tr><th>Name</th><th>Progress</th><th>Attempts</th><th>Score</th><th>Last active</th></tr></thead><tbody id="participantsTable"></tbody></table></div>
+      </section>
+      <section id="detailCard" class="table-card hidden">
+        <div class="table-head"><div><p class="eyebrow">PARTICIPANT</p><h2 id="detailName">—</h2></div><button id="closeDetail" class="ghost-btn">Close</button></div>
+        <div id="detailSummary" class="detail-summary"></div>
+        <div class="table-wrap"><table><thead><tr><th>Question</th><th>Opened</th><th>Attempts</th><th>Status</th><th>Last attempt</th></tr></thead><tbody id="detailTable"></tbody></table></div>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="../js/admin.js"></script>
+</body>
+</html>

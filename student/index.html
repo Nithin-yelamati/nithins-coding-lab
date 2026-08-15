@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Practice · Nithin's Coding Lab</title>
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/student.css">
+  <link rel="stylesheet" href="../css/app.css?v=human-ui-final">
+</head>
+<body class="app-body">
+  <header class="topbar">
+    <a class="brand" href="../">Nithin's <span>Coding Lab</span></a>
+    <div class="topbar-right">
+      <span id="studentName" class="student-pill"></span>
+      <button id="resetSession" class="ghost-btn" title="Start a new participant session">New session</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="problem-sidebar">
+      <div class="sidebar-heading">
+        <div><p class="eyebrow">PRACTICE</p><h2>Problems</h2></div>
+        <span id="progressText" class="progress-count">0/0</span>
+      </div>
+      <div class="progress-track"><div id="progressBar" class="progress-fill"></div></div>
+      <div id="topicFilters" class="topic-filters"></div>
+      <div id="problemList" class="problem-list"></div>
+    </aside>
+
+    <section class="problem-panel">
+      <div class="problem-header">
+        <div>
+          <div class="problem-meta"><span id="problemDifficulty" class="difficulty"></span><span id="problemTopic"></span></div>
+          <h1 id="problemTitle">Loading…</h1>
+        </div>
+
+      </div>
+      <article id="problemDescription" class="problem-content"></article>
+      <div class="examples-grid">
+        <div><h3>Example</h3><pre id="exampleBlock"></pre></div>
+        <div><h3>Constraints</h3><ul id="constraintsBlock"></ul></div>
+      </div>
+    </section>
+
+    <section class="editor-panel">
+      <div class="editor-toolbar">
+        <div class="toolbar-left"><span class="live-dot"></span><span>Python 3</span></div>
+        <div class="toolbar-actions">
+          <button id="resetCode" class="ghost-btn">Reset</button>
+          <button id="runCode" class="secondary-btn">Run</button>
+          <button id="submitCode" class="primary-btn small">Submit</button>
+        </div>
+      </div>
+      <textarea id="codeEditor" spellcheck="false"></textarea>
+      <div class="console">
+        <div class="console-head"><span>Console</span><span id="executionStatus">Ready</span></div>
+        <pre id="output"></pre>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+  <script type="module" src="../js/student.js"></script>
+</body>
+</html>
