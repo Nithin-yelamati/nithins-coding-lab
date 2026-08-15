@@ -95,9 +95,3 @@ If Firebase is not configured, the participant side uses a browser-local demo se
 
 ## Project name
 **Nithin's Coding Lab**
-
-## Public website
-
-Live site: https://nithin-yelamati.github.io/nithins-coding-lab/
-
-The project includes `robots.txt` and `sitemap.xml` for search-engine discovery.
