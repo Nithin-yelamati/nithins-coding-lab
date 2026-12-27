@@ -1,7 +1,7 @@
 .admin-login { min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
 .admin-card { width: min(380px, 100%); }
 .admin-card h1 { font-size: 40px; }
-.admin-card form { display: grid; gap: 10px; margin: 22px 0 12px; }
+.admin-card .primary-btn { margin: 24px 0 12px; }
 .admin-main { width: min(1160px, 100% - 48px); margin: 0 auto; padding: 44px 0 80px; }
 .admin-title { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
 .admin-title h1 { font-size: 44px; }

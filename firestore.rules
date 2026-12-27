@@ -3,10 +3,12 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Must match ADMIN_UID in firebase/firebase-config.js.
+    // Must match OWNER_EMAIL in firebase/firebase-config.js.
     function isAdmin() {
       return request.auth != null
-        && request.auth.uid == "eQsh8DBOfcUkwYDK2dwGLhqRfr33";
+        && request.auth.token.firebase.sign_in_provider == "google.com"
+        && request.auth.token.get("email", "") == "nithinyelamati621@gmail.com"
+        && request.auth.token.get("email_verified", false) == true;
     }
 
     function isStudent(uid) {

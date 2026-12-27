@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Owner Dashboard | Nithin's Coding Lab</title>
-  <link rel="stylesheet" href="../css/app.css?v=4">
-  <link rel="stylesheet" href="../css/admin.css?v=4">
+  <link rel="stylesheet" href="../css/app.css?v=5">
+  <link rel="stylesheet" href="../css/admin.css?v=5">
 </head>
 <body class="app-body">
   <div id="adminLogin" class="admin-login">
@@ -13,11 +13,7 @@
       
       <h1>Owner sign-in</h1>
       <p class="muted">For the person who runs this lab. Students don't need this page.</p>
-      <form id="adminLoginForm">
-        <input id="adminEmail" type="email" aria-label="Email" autocomplete="username" placeholder="Email" required>
-        <input id="adminPassword" type="password" aria-label="Password" autocomplete="current-password" placeholder="Password" required>
-        <button class="primary-btn" type="submit">Sign in</button>
-      </form>
+      <button id="adminGoogle" class="primary-btn" type="button" disabled>Sign in with Google</button>
       <p id="adminError" class="error-text"></p>
     </div>
   </div>
@@ -90,6 +86,6 @@ Output: ..."></textarea></label>
       </section>
     </main>
   </div>
-  <script type="module" src="../js/admin.js?v=4"></script>
+  <script type="module" src="../js/admin.js?v=5"></script>
 </body>
 </html>

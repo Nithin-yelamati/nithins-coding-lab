@@ -3,7 +3,7 @@ main = "src/index.js"
 compatibility_date = "2026-12-01"
 
 [vars]
-FIREBASE_PROJECT_ID = "python-coding-lab"
+FIREBASE_PROJECT_ID = "nithins-coding-lab"
 ALLOWED_ORIGINS = "https://nithin-yelamati.github.io,http://localhost:8000"
 MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8"
 

@@ -1,5 +1,5 @@
 import {
-  adminLogin, adminLogout, watchOwner, isFirebaseReady,
+  adminLogin, adminLogout, watchOwner, currentStudent, isFirebaseReady,
   getParticipants, getParticipantQuestions,
   getQuestions, saveQuestion, deleteQuestion, importStarterQuestions,
   getContests, createContest, deleteContest, getStandings
@@ -338,11 +338,14 @@ async function refresh() {
   $("refreshData").disabled = false;
 }
 
-$("adminLoginForm").addEventListener("submit", async event => {
-  event.preventDefault();
+$("adminGoogle").addEventListener("click", async () => {
   $("adminError").textContent = "";
-  try { await adminLogin($("adminEmail").value, $("adminPassword").value); }
-  catch (error) { $("adminError").textContent = error.message.replace("Firebase: ", ""); }
+  if (currentStudent()?.google === false
+    && !confirm("A guest student is using this browser. Signing in here ends their session, and their progress can't be opened again. Continue?")) return;
+  try { await adminLogin(); }
+  catch (error) {
+    if (!/popup-closed|cancelled-popup/.test(error.code)) $("adminError").textContent = error.message.replace("Firebase: ", "");
+  }
 });
 $("signOut").addEventListener("click", adminLogout);
 $("refreshData").addEventListener("click", refresh);
@@ -375,6 +378,7 @@ $("contestsTable").addEventListener("click", e => {
 
 if (!isFirebaseReady()) $("adminError").textContent = "Firebase is not configured. Add your web config before using the owner dashboard.";
 watchOwner(async owner => {
+  $("adminGoogle").disabled = false;
   show($("adminLogin"), !owner);
   show($("adminApp"), Boolean(owner));
   if (!owner) return;

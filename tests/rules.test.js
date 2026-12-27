@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertSucceeds as ok, assertFails as no } from "@firebase/rules-unit-testing";
 import { doc, setDoc, getDoc, updateDoc, deleteDoc, getDocs, collection, serverTimestamp, Timestamp } from "firebase/firestore";
 
-const OWNER = "eQsh8DBOfcUkwYDK2dwGLhqRfr33";
+const OWNER = "nithinyelamati621@gmail.com";
 let env;
 
 before(async () => {
@@ -17,7 +17,10 @@ beforeEach(() => env.clearFirestore());
 
 const as = (uid, provider) => env.authenticatedContext(uid, { firebase: { sign_in_provider: provider } }).firestore();
 const guest = uid => as(uid, "anonymous");
-const owner = () => as(OWNER, "password");
+const signedIn = (uid, email, provider, verified) => env.authenticatedContext(uid, {
+  email, email_verified: verified, firebase: { sign_in_provider: provider }
+}).firestore();
+const owner = () => signedIn("owner", OWNER, "google.com", true);
 const seed = work => env.withSecurityRulesDisabled(ctx => work(ctx.firestore()));
 const profile = (uid, extra) => ({
   name: "Asha", uid, startedAt: serverTimestamp(), lastActive: serverTimestamp(),
@@ -69,6 +72,9 @@ test("only the owner edits questions", async () => {
   await ok(getDocs(collection(guest("a"), "questions")));
   await no(setDoc(doc(guest("a"), "questions/PY001"), { title: "No" }));
   await no(setDoc(doc(as("x", "password"), "questions/PY001"), { title: "No" }));
+  await no(setDoc(doc(signedIn("x", OWNER, "google.com", false), "questions/PY001"), { title: "No" }));
+  await no(setDoc(doc(signedIn("x", OWNER, "password", true), "questions/PY001"), { title: "No" }));
+  await no(setDoc(doc(signedIn("x", "someone@gmail.com", "google.com", true), "questions/PY001"), { title: "No" }));
   await no(getDocs(collection(env.unauthenticatedContext().firestore(), "questions")));
 });
 

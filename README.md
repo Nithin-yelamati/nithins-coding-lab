@@ -25,7 +25,7 @@ Learn Python by solving problems in the browser.
 
 Create a project and enable:
 
-1. Authentication → Sign-in method: **Anonymous**, **Email/Password** and **Google**
+1. Authentication → Sign-in method: **Anonymous** and **Google**
 2. Authentication → Settings → Authorized domains: add `nithin-yelamati.github.io`
 3. Firestore Database
 
@@ -33,7 +33,7 @@ Copy the web app config into `firebase/firebase-config.js`. These values are pub
 
 ### 2. Owner account
 
-In Authentication → Users, add an Email/Password user for yourself. Put its User UID in two places: `ADMIN_UID` in `firebase/firebase-config.js` and `isAdmin()` in `firestore.rules`.
+The owner signs in to `/admin/` with Google. Put your Gmail address in two places: `OWNER_EMAIL` in `firebase/firebase-config.js` and `isAdmin()` in `firestore.rules`.
 
 ### 3. Security rules
 

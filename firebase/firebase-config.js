@@ -1,21 +1,19 @@
 // Firebase configuration for Nithin's Coding Lab.
-// Keep the Firebase project identifiers unchanged; the visible product name
-// is independent from the Firebase project name.
 // These values are public by design. Access is controlled by firestore.rules.
 
 export const firebaseConfig = {
-  apiKey: "AIzaSyAMrYLwuEZE8j8YOKSwzT7iedJ3HT4jOeU",
-  authDomain: "python-coding-lab.firebaseapp.com",
-  projectId: "python-coding-lab",
-  storageBucket: "python-coding-lab.firebasestorage.app",
-  messagingSenderId: "59913640914",
-  appId: "1:59913640914:web:71c2ccb2a3d00c354cc60b"
+  apiKey: "AIzaSyAxOkUectejDTRKsPrfiRwRplTNdadEObI",
+  authDomain: "nithins-coding-lab.firebaseapp.com",
+  projectId: "nithins-coding-lab",
+  storageBucket: "nithins-coding-lab.firebasestorage.app",
+  messagingSenderId: "374248962519",
+  appId: "1:374248962519:web:889d354f1134d04dbff392"
 };
 
 export const FIREBASE_CONFIGURED = true;
 
-// The owner account. Must match isAdmin() in firestore.rules.
-export const ADMIN_UID = "eQsh8DBOfcUkwYDK2dwGLhqRfr33";
+// The Google account that opens /admin/. Must match isAdmin() in firestore.rules.
+export const OWNER_EMAIL = "nithinyelamati621@gmail.com";
 
 // Address of your deployed ai-worker, for example
 // "https://coding-lab-ai.YOUR-NAME.workers.dev". Leave empty to use written hints only.

@@ -1,4 +1,4 @@
-import { firebaseConfig, FIREBASE_CONFIGURED, ADMIN_UID } from "./firebase-config.js";
+import { firebaseConfig, FIREBASE_CONFIGURED, OWNER_EMAIL } from "./firebase-config.js";
 
 const SDK = "https://www.gstatic.com/firebasejs/12.1.0";
 const NAME_KEY = "pcl_name";
@@ -269,20 +269,23 @@ export async function getStandings(id) {
 
 // ---------- Owner ----------
 
-export async function adminLogin(email, password) {
-  if (!FIREBASE_CONFIGURED) throw new Error("Firebase is not configured.");
-  await loadFirebase();
-  const { user } = await A.signInWithEmailAndPassword(auth, email, password);
-  if (user.uid !== ADMIN_UID) {
+const isOwner = user => usesGoogle(user) && user.emailVerified && user.email === OWNER_EMAIL;
+
+/** Opens the Google popup. loadFirebase() must have finished before the click. */
+export async function adminLogin() {
+  const provider = new A.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+  const { user } = await A.signInWithPopup(auth, provider);
+  if (!isOwner(user)) {
     await A.signOut(auth);
-    throw new Error("This account is not the owner of this lab.");
+    throw new Error(`${user.email} is not the owner of this lab.`);
   }
 }
 
 export async function watchOwner(callback) {
   if (!FIREBASE_CONFIGURED) return callback(null);
   await loadFirebase();
-  A.onAuthStateChanged(auth, user => callback(user?.uid === ADMIN_UID ? user : null));
+  A.onAuthStateChanged(auth, user => callback(isOwner(user) ? user : null));
 }
 
 export async function adminLogout() {
