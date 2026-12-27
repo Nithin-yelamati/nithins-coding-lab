@@ -3,6 +3,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Must match ADMIN_UID in firebase/firebase-config.js.
     function isAdmin() {
       return request.auth != null
         && request.auth.uid == "eQsh8DBOfcUkwYDK2dwGLhqRfr33";
@@ -11,26 +12,119 @@ service cloud.firestore {
     function isStudent(uid) {
       return request.auth != null
         && request.auth.uid == uid
-        && request.auth.token.firebase.sign_in_provider == "anonymous";
+        && request.auth.token.firebase.sign_in_provider in ["anonymous", "google.com"];
+    }
+
+    function count(d, key, max) {
+      return d.get(key, 0) is int && d.get(key, 0) >= 0 && d.get(key, 0) <= max;
+    }
+
+    function shortText(d, key, max) {
+      return d.get(key, "") is string && d.get(key, "").size() <= max;
+    }
+
+    function smallList(d, key, max) {
+      return d.get(key, []) is list && d.get(key, []).size() <= max;
+    }
+
+    function validName(d) {
+      return d.name is string && d.name.size() >= 1 && d.name.size() <= 60;
+    }
+
+    // ----- Students -----
+
+    function validParticipant(uid) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(["name", "uid", "startedAt", "lastActive", "solved", "attempts",
+                               "completion", "points", "solvedIds", "days", "merged"])
+        && validName(d)
+        && d.get("uid", uid) == uid
+        && count(d, "solved", 500)
+        && count(d, "attempts", 1000000)
+        && count(d, "completion", 1000)
+        && count(d, "points", 20000)
+        && smallList(d, "solvedIds", 500)
+        && smallList(d, "days", 200)
+        && d.get("merged", false) is bool;
+    }
+
+    function validProgress() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(["id", "opened", "code", "input", "qv", "attempts", "lastAttempt",
+                               "solved", "solvedAt", "lastResult", "passed", "total", "updatedAt"])
+        && shortText(d, "code", 20000)
+        && shortText(d, "input", 5000)
+        && shortText(d, "lastResult", 20)
+        && count(d, "attempts", 100000)
+        && count(d, "passed", 200)
+        && count(d, "total", 200)
+        && d.get("opened", true) is bool
+        && d.get("solved", false) is bool;
     }
 
     match /participants/{uid} {
       allow read: if isAdmin() || isStudent(uid);
-      allow create, update: if isStudent(uid);
+      allow create, update: if isStudent(uid) && validParticipant(uid);
       allow delete: if false;
 
       match /questions/{qid} {
         allow read: if isAdmin() || isStudent(uid);
-        allow create, update: if isStudent(uid);
+        allow create: if isStudent(uid) && validProgress();
+        // Once solved, a problem stays solved.
+        allow update: if isStudent(uid) && validProgress()
+          && (resource.data.get("solved", false) == false || request.resource.data.get("solved", false) == true);
         allow delete: if false;
       }
     }
 
-    // Public question content can be read by signed-in students.
-    // Only the owner can create, edit, or delete questions.
+    // ----- Question bank -----
+
     match /questions/{qid} {
       allow read: if request.auth != null;
       allow create, update, delete: if isAdmin();
+    }
+
+    // ----- Leaderboard: students choose to join, and can leave -----
+
+    match /leaderboard/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if isStudent(uid)
+        && request.resource.data.keys().hasOnly(["name", "points", "solved", "updatedAt"])
+        && validName(request.resource.data)
+        && count(request.resource.data, "points", 20000)
+        && count(request.resource.data, "solved", 500)
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isStudent(uid) || isAdmin();
+    }
+
+    // ----- Contests: the server clock decides when entries are accepted -----
+
+    match /contests/{contestId} {
+      allow read: if request.auth != null;
+      allow create, update, delete: if isAdmin();
+
+      function contestIsLive() {
+        let c = get(/databases/$(database)/documents/contests/$(contestId)).data;
+        return request.time >= c.startAt && request.time < c.endAt;
+      }
+
+      function validEntry() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(["name", "points", "solvedIds", "updatedAt"])
+          && validName(d)
+          && count(d, "points", 5000)
+          && smallList(d, "solvedIds", 100)
+          && d.updatedAt == request.time;
+      }
+
+      match /entries/{uid} {
+        allow read: if request.auth != null;
+        allow create: if isStudent(uid) && contestIsLive() && validEntry()
+          && request.resource.data.points == 0 && request.resource.data.solvedIds.size() == 0;
+        allow update: if isStudent(uid) && contestIsLive() && validEntry()
+          && request.resource.data.solvedIds.hasAll(resource.data.solvedIds);
+        allow delete: if isAdmin();
+      }
     }
   }
 }

@@ -6,3 +6,38 @@
   color: #8a9098;
   margin-top: 3px;
 }
+
+/* Test cases, contests and participants */
+tbody tr[data-participant] { cursor: pointer; }
+tbody tr[data-participant]:hover, tbody tr[data-participant]:focus-visible { background: #f3f0e9; }
+.question-form h3 { margin: 0 0 14px; font-size: 16px; }
+.form-grid.three { grid-template-columns: 2fr 1.4fr 1fr; }
+.tests-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 6px 0 10px; color: #1f2933; }
+.tests-head button { white-space: nowrap; }
+.test-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: start; border-top: 1px solid #dedbd2; padding-top: 10px; }
+.test-row textarea { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.test-side { display: grid; gap: 10px; padding-top: 24px; }
+.check { display: inline-flex !important; align-items: center; gap: 6px; margin: 0 !important; font-size: 13px !important; color: #4b5563; white-space: nowrap; }
+.check input { display: inline-block !important; width: auto !important; margin: 0 !important; }
+.question-form fieldset { border: 0; margin: 0 0 12px; padding: 0; }
+.question-form legend { color: #59636f; font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+.pick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 7px 14px; max-height: 230px; overflow: auto; padding: 12px; background: #fff; border: 1px solid #cbc7be; border-radius: 8px; }
+.pick-list .check { white-space: normal; }
+.row-actions { display: flex; gap: 6px; }
+.row-actions .secondary-btn { padding: 6px 10px; font-size: 12px; }
+.standings { padding: 16px 20px; border-top: 1px solid #e4e0d7; }
+.standings h3 { margin: 0 0 8px; font-size: 15px; }
+.mini-progress { background: #ddd9cf; }
+.mini-progress span { background: #c75b32; }
+.status { background: #ece8de; }
+.status.solved { color: #22613f; background: #dcefe4; }
+.status.attempted { color: #80500f; background: #f8ecd3; }
+.status.not-started { color: #667085; }
+@media (max-width: 800px) {
+  .form-grid.three, .test-row { grid-template-columns: 1fr; }
+  .test-side { padding-top: 0; padding-bottom: 12px; }
+  .admin-title { flex-wrap: wrap; }
+}
+.question-list { max-height: 460px; }
+.question-list th { position: sticky; top: 0; background: #fffdf8; }
+.table-wrap .difficulty { padding: 2px 8px; border-radius: 999px; }

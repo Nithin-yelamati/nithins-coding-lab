@@ -626,3 +626,17 @@ tbody tr[data-uid]:hover {
     max-height: 260px !important;
   }
 }
+.google-btn{width:100%;padding:13px;margin-top:10px}
+
+/* Landing page: same light theme as the lab */
+.landing-body { background: var(--paper); padding: 24px 0; }
+.hero-card, .landing-side { background: var(--surface); border-color: var(--line); }
+.hero-card h1 span { color: var(--accent); }
+.hero-copy, .feature p { color: var(--muted); }
+.name-form label { color: #4b5563; }
+.name-form input { background: #fff; border-color: #cbc7be; color: var(--ink); }
+.name-form input:focus { border-color: var(--accent); }
+.landing-body .brand-mark { color: var(--ink); margin-bottom: 14px; }
+.landing-footer { color: var(--muted); position: static; margin-top: 20px; }
+.error-text { color: var(--danger); }
+.difficulty.hard { color: var(--danger) !important; }

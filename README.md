@@ -1,97 +1,67 @@
 # Nithin's Coding Lab
 
-A browser-based Python practice platform with:
+Learn Python by solving problems in the browser.
 
-- Name-only participant onboarding
-- Firebase Anonymous Authentication
-- Firestore progress/activity tracking
-- Owner dashboard with participant analytics
-- Pyodide browser-side Python execution
-- Responsive dark UI
-- Question/topic filters
-- Attempts, solved state and last-active tracking
-- Firebase security rules
+**Live:** https://nithin-yelamati.github.io/nithins-coding-lab/
 
-## 1. Firebase setup
+## Features
 
-Create a Firebase project.
+**Students**
+- Start with just a name, or sign in with Google to keep progress on every device
+- 45 problems across 8 topics, each checked against several visible and hidden tests
+- Code editor with highlighting, line numbers and auto-indent
+- Python runs in a Web Worker with a 6-second limit and a Stop button, so an endless loop can't freeze the page
+- Step-by-step hints, plain-English error explanations and optional AI help
+- Streak, points, achievements, topic progress, an opt-in leaderboard and timed contests
 
-Enable:
+**Owner** (`/admin/`)
+- Participant progress, filters and CSV export
+- Add, edit, delete and import questions with test cases
+- Create contests and see standings
 
-1. Authentication → Sign-in method → Anonymous
-2. Authentication → Sign-in method → Email/Password
+## Setup
+
+### 1. Firebase
+
+Create a project and enable:
+
+1. Authentication → Sign-in method: **Anonymous**, **Email/Password** and **Google**
+2. Authentication → Settings → Authorized domains: add `nithin-yelamati.github.io`
 3. Firestore Database
 
-Create a Web App in Firebase Project Settings and copy its Web SDK config into:
+Copy the web app config into `firebase/firebase-config.js`. These values are public by design. Never add a service-account key to this project.
 
-`firebase/firebase-config.js`
+### 2. Owner account
 
-Do not add a Firebase service-account private key anywhere in this frontend project.
+In Authentication → Users, add an Email/Password user for yourself. Put its User UID in two places: `ADMIN_UID` in `firebase/firebase-config.js` and `isAdmin()` in `firestore.rules`.
 
-## 2. Create the owner account
+### 3. Security rules
 
-In Firebase Authentication → Users, add an Email/Password user for yourself.
+Paste `firestore.rules` into Firebase Console → Firestore → Rules and publish. Do this again whenever the file changes.
 
-Use that account only at:
+### 4. Questions
 
-`/admin/`
+Open `/admin/` and choose **Import starter questions**. Until your question bank has something in it, students see the starter set from `data/questions.json`.
 
-Participants never need to log in.
+### 5. AI help (optional)
 
-## 3. Firestore rules
+See `ai-worker/README.md`.
 
-Publish `firestore.rules` in Firebase Console → Firestore → Rules.
-
-For a production deployment, review and tighten rules around your chosen owner email/domain.
-
-## 4. Local testing
-
-Because ES modules and Firebase work best over HTTP, run a small local server from this folder.
-
-Examples:
+## Run locally
 
 ```bash
 python -m http.server 8000
 ```
 
-Then open:
+Open http://localhost:8000/. To try the student side without Firebase, set `FIREBASE_CONFIGURED` to `false`.
 
-`http://localhost:8000/`
+## Development
 
-## 5. GitHub Pages
+There is no build step for the site itself.
 
-Commit the project to your repository and enable GitHub Pages from the branch/folder containing `index.html`.
+- `vendor/editor.js` is CodeMirror, bundled from `tools/editor` with `npm install && npm run build`.
+- `tests/` checks the security rules in the Firestore emulator (needs Java): `cd tests && npm install && npm test`. GitHub Actions runs it when the rules change.
 
-Your student link will be:
+## Limits
 
-`https://YOUR-USERNAME.github.io/python-platform/`
-
-Owner dashboard:
-
-`https://YOUR-USERNAME.github.io/python-platform/admin/`
-
-## Important judging note
-
-The current demo uses expected output stored in `data/questions.json`. This is suitable for a review/prototype, but it is NOT secure for a high-stakes assessment because participants can inspect the expected output in browser developer tools.
-
-For a serious assessment mode, move hidden test cases and judging to a trusted server/execution service.
-
-## Suggested next improvements
-
-- Hidden test cases / server-side judging
-- CodeMirror or Monaco editor
-- Per-question score and points
-- Timed assessments
-- CSV export from owner dashboard
-- Activity timeline
-- Charts
-- Contest mode
-- Owner-configurable question sets
-
-
-## Local demo mode
-If Firebase is not configured, the participant side uses a browser-local demo session. No Firebase CDN modules are loaded in this mode, so the landing page can be tested without Firebase credentials.
-
-
-## Project name
-**Nithin's Coding Lab**
+Code is judged in the student's own browser. A student with developer tools can read the hidden tests or send a false score. That is fine for practice and friendly contests, but not for graded exams, which need judging on a server.

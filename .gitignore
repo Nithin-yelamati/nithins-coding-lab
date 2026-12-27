@@ -1,0 +1,6 @@
+node_modules/
+package-lock.json
+.wrangler/
+.dev.vars
+firestore-debug.log
+firebase-debug.log

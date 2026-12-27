@@ -1,460 +1,679 @@
 import {
-  startAnonymousSession, getSavedSession, clearSession,
-  recordParticipantEvent, recordQuestion, getQuestions, getParticipantQuestions
+  loadFirebase, startStudentSession, getSavedSession, endStudentSession, signInWithGoogle,
+  recordParticipant, recordQuestion, getQuestions, getParticipantQuestions,
+  getLeaderboard, isOnLeaderboard, saveLeaderboardScore, leaveLeaderboard,
+  getContests, joinContest, saveContestEntry, getStandings
 } from "../firebase/firebase-service.js";
+import { runPython, stop, warmUp, isBusy, isReady } from "./runner.js";
+import { explainError, askAI, aiEnabled } from "./hints.js";
+import {
+  escapeHtml, normaliseQuestion, sortQuestions, safeHtml, tidyOutput,
+  pointsFor, formatDate, formatSeconds, contestState
+} from "./shared.js";
+import { createEditor } from "../vendor/editor.js";
 
-const els = {
-  name: document.querySelector("#studentName"),
-  list: document.querySelector("#problemList"),
-  filters: document.querySelector("#topicFilters"),
-  search: document.querySelector("#problemSearch"),
-  title: document.querySelector("#problemTitle"),
-  difficulty: document.querySelector("#problemDifficulty"),
-  topic: document.querySelector("#problemTopic"),
-  description: document.querySelector("#problemDescription"),
-  example: document.querySelector("#exampleBlock"),
-  constraints: document.querySelector("#constraintsBlock"),
-  editor: document.querySelector("#codeEditor"),
-  customInput: document.querySelector("#customInput"),
-  output: document.querySelector("#output"),
-  status: document.querySelector("#executionStatus"),
-  progressText: document.querySelector("#progressText"),
-  progressBar: document.querySelector("#progressBar"),
-  timer: document.querySelector("#problemTimer"),
-  saveState: document.querySelector("#saveState"),
-  toast: document.querySelector("#toast"),
-  modal: document.querySelector("#progressModal"),
-  progressSummary: document.querySelector("#progressSummary"),
-  streakValue: document.querySelector("#streakValue"),
-  streakHint: document.querySelector("#streakHint"),
-  achievements: document.querySelector("#achievementList"),
-  topicProgress: document.querySelector("#topicProgress")
-};
+const $ = id => document.getElementById(id);
+const show = (el, visible) => el.classList.toggle("hidden", !visible);
+const MAX_CODE = 20000;
+const MAX_INPUT = 5000;
 
+let session = null;
 let questions = [];
 let current = null;
-let session = null;
 let attempts = {};
+let contest = null; // the contest being played, with its entry
+let onBoard = false;
 let filter = "All";
 let searchTerm = "";
-let pyodide = null;
+let hintsShown = 0;
+let lastError = "";
 let saveTimer = null;
-let timerTick = null;
-let activeTimer = { elapsed: 0, startedAt: null };
+let toastTimer = null;
 let timers = {};
+let clock = { elapsed: 0, startedAt: null };
 
-const localKey = suffix => `ncl_${suffix}_${session?.uid || "guest"}`;
+const editor = createEditor({
+  parent: $("codeEditor"),
+  label: "Python code editor",
+  onChange: scheduleSave,
+  onSubmit: () => execute(true)
+});
 
-function displayText(value, fallback = "") {
-  if (value == null || value === "") return fallback;
-  return String(value)
-    .replace(/\r\n/g, "\n")
-    .replace(/\\r\\n/g, "\n")
-    .replace(/\\n/g, "\n")
-    .replace(/\\t/g, "\t");
-}
+// ---------- Small helpers ----------
 
-const starter = q => displayText(q.starterCode, "# Write your solution here\n");
+const localKey = name => `ncl_${name}_${session?.uid || "guest"}`;
+// Contest code is kept apart, so everyone starts a contest from the starter code.
+const codeKey = qid => contest ? `contest:${contest.id}:${qid}` : qid;
 
-function toast(message) {
-  els.toast.textContent = message;
-  els.toast.classList.add("show");
-  setTimeout(() => els.toast.classList.remove("show"), 2200);
-}
-
-function loadLocalObject(key, fallback = {}) {
-  try { return JSON.parse(localStorage.getItem(key) || JSON.stringify(fallback)); }
+function readLocal(name, fallback) {
+  try { return JSON.parse(localStorage.getItem(localKey(name))) ?? fallback; }
   catch { return fallback; }
 }
 
-function saveLocalObject(key, value) {
-  localStorage.setItem(key, JSON.stringify(value));
+function writeLocal(name, value) {
+  try { localStorage.setItem(localKey(name), JSON.stringify(value)); return true; }
+  catch { return false; }
 }
 
-function todayKey(date = new Date()) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+function toast(message) {
+  $("toast").textContent = message;
+  $("toast").classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").classList.remove("show"), 3000);
+}
+
+// Online saving never blocks the page or replaces the student's output.
+function inBackground(promise, message = "Could not save online. Your work is still saved on this device.") {
+  promise.catch(error => {
+    console.warn(error);
+    if (message) toast(message);
+  });
+}
+
+// ---------- Progress ----------
+
+const activeQuestions = () => contest
+  ? contest.qids.map(id => questions.find(q => q.qid === id)).filter(Boolean)
+  : questions;
+const isSolved = qid => contest ? contest.entry.solvedIds.includes(qid) : Boolean(attempts[qid]?.solved);
+
+function stats() {
+  // Only questions that still exist count, so progress can't pass 100%.
+  const solvedList = questions.filter(q => attempts[q.qid]?.solved);
+  const rows = Object.values(attempts);
+  return {
+    solvedIds: solvedList.map(q => q.qid),
+    solved: solvedList.length,
+    points: solvedList.reduce((n, q) => n + pointsFor(q), 0),
+    attempted: questions.filter(q => attempts[q.qid]?.attempts).length,
+    attempts: rows.reduce((n, a) => n + (a.attempts || 0), 0),
+    completion: questions.length ? Math.round(solvedList.length / questions.length * 100) : 0
+  };
+}
+
+function dayKey(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function practiceDays() {
+  return [...new Set([...(readLocal("streak", {}).days || []), ...(session.days || [])])].sort().slice(-120);
 }
 
 function markPracticeDay() {
-  const key = localKey("streak");
-  const data = loadLocalObject(key, { days: [] });
-  const today = todayKey();
-  if (!data.days.includes(today)) data.days.push(today);
-  data.days = data.days.sort().slice(-120);
-  saveLocalObject(key, data);
+  writeLocal("streak", { days: [...new Set([...practiceDays(), dayKey()])].sort().slice(-120) });
 }
 
-function calculateStreak() {
-  const data = loadLocalObject(localKey("streak"), { days: [] });
-  const days = new Set(data.days || []);
-  let cursor = new Date();
-  let streak = 0;
-  while (days.has(todayKey(cursor))) {
-    streak++;
+function streak() {
+  const days = new Set(practiceDays());
+  const cursor = new Date();
+  const today = days.has(dayKey(cursor));
+  // A streak stays alive until the end of today, so yesterday still counts.
+  if (!today) cursor.setDate(cursor.getDate() - 1);
+  let length = 0;
+  while (days.has(dayKey(cursor))) {
+    length++;
     cursor.setDate(cursor.getDate() - 1);
   }
-  return streak;
+  return { length, today };
 }
 
-function loadTimers() {
-  timers = loadLocalObject(localKey("timers"), {});
+async function syncProgress() {
+  const { solved, points, solvedIds, attempts: runs, completion } = stats();
+  await recordParticipant(session.uid, { name: session.name, solved, points, solvedIds, attempts: runs, completion, days: practiceDays() });
+  if (onBoard) await saveLeaderboardScore(session.uid, { name: session.name, points, solved });
 }
 
-function saveTimers() {
-  saveLocalObject(localKey("timers"), timers);
-}
-
-function formatSeconds(seconds) {
-  const total = Math.max(0, Math.floor(seconds));
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  return h ? `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-}
+// ---------- Timer and drafts ----------
 
 function pauseTimer() {
-  if (!current || !activeTimer.startedAt) return;
-  activeTimer.elapsed += (Date.now() - activeTimer.startedAt) / 1000;
-  activeTimer.startedAt = null;
-  timers[current.qid] = Math.floor(activeTimer.elapsed);
-  saveTimers();
+  if (!current || !session || !clock.startedAt) return;
+  clock.elapsed += (Date.now() - clock.startedAt) / 1000;
+  clock.startedAt = null;
+  timers[codeKey(current.qid)] = Math.floor(clock.elapsed);
+  writeLocal("timers", timers);
 }
 
 function startTimer() {
-  if (!current) return;
-  activeTimer = { elapsed: Number(timers[current.qid] || 0), startedAt: Date.now() };
-  els.timer.textContent = formatSeconds(activeTimer.elapsed);
-  if (timerTick) clearInterval(timerTick);
-  timerTick = setInterval(() => {
-    if (!activeTimer.startedAt) return;
-    const now = activeTimer.elapsed + (Date.now() - activeTimer.startedAt) / 1000;
-    els.timer.textContent = formatSeconds(now);
-  }, 1000);
+  if (!current || clock.startedAt || document.hidden) return;
+  clock = { elapsed: Number(timers[codeKey(current.qid)] || 0), startedAt: Date.now() };
+  $("problemTimer").textContent = formatSeconds(clock.elapsed);
 }
 
-function persistCurrentTimer() {
-  pauseTimer();
-}
+setInterval(() => {
+  if (clock.startedAt) $("problemTimer").textContent = formatSeconds(clock.elapsed + (Date.now() - clock.startedAt) / 1000);
+  if (contest) tickContest();
+}, 1000);
 
-function saveCodeLocally() {
-  if (!current || !session) return;
-  const codeStore = loadLocalObject(localKey("code"), {});
-  codeStore[current.qid] = { code: els.editor.value, input: els.customInput.value, savedAt: new Date().toISOString() };
-  saveLocalObject(localKey("code"), codeStore);
-  els.saveState.textContent = "Saved locally";
-}
-
-function restoreCodeLocally(qid) {
-  const codeStore = loadLocalObject(localKey("code"), {});
-  const saved = codeStore[qid];
-  return saved || null;
-}
-
-function scheduleLocalSave() {
-  els.saveState.textContent = "Saving…";
+function saveDraft() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(saveCodeLocally, 450);
+  saveTimer = null;
+  if (!current || !session) return;
+  const drafts = readLocal("code", {});
+  drafts[codeKey(current.qid)] = { code: editor.value, input: $("customInput").value, qv: current.v, savedAt: new Date().toISOString() };
+  $("saveState").textContent = writeLocal("code", drafts) ? "Saved on this device" : "Could not save on this device";
 }
 
-async function loadQuestions() {
-  questions = await getQuestions();
-  if (!questions.length) questions = await fetch("../data/questions.json").then(r => r.json());
-  renderFilters();
-  renderList();
+function scheduleSave() {
+  $("saveState").textContent = "Saving…";
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveDraft, 450);
 }
+
+// ---------- Problem list ----------
 
 function renderFilters() {
-  const topics = ["All", ...new Set(questions.map(q => q.topic).filter(Boolean))];
-  els.filters.innerHTML = topics.map(t => `<button class="filter-btn ${t === filter ? "active" : ""}" data-topic="${t}">${t}</button>`).join("");
-  els.filters.querySelectorAll("button").forEach(btn => btn.addEventListener("click", () => {
-    filter = btn.dataset.topic;
-    renderFilters();
-    renderList();
-  }));
-}
-
-function visibleQuestions() {
-  const term = searchTerm.trim().toLowerCase();
-  return questions.filter(q => {
-    const topicMatch = filter === "All" || q.topic === filter;
-    const text = `${q.qid} ${q.title} ${q.topic} ${q.difficulty}`.toLowerCase();
-    return topicMatch && (!term || text.includes(term));
-  });
+  const topics = ["All", ...new Set(activeQuestions().map(q => q.topic))];
+  if (!topics.includes(filter)) filter = "All";
+  $("topicFilters").innerHTML = topics.map(t =>
+    `<button class="filter-btn ${t === filter ? "active" : ""}" aria-pressed="${t === filter}" data-topic="${escapeHtml(t)}">${escapeHtml(t)}</button>`).join("");
 }
 
 function renderList() {
-  const visible = visibleQuestions();
-  els.list.innerHTML = visible.length ? visible.map((q, i) => {
-    const done = attempts[q.qid]?.solved;
-    return `<button class="problem-item ${current?.qid === q.qid ? "active" : ""}" data-qid="${q.qid}">
+  const term = searchTerm.trim().toLowerCase();
+  const visible = activeQuestions().filter(q =>
+    (filter === "All" || q.topic === filter) &&
+    (!term || `${q.qid} ${q.title} ${q.topic} ${q.difficulty}`.toLowerCase().includes(term)));
+  $("problemList").innerHTML = visible.length ? visible.map((q, i) => `
+    <button class="problem-item ${current?.qid === q.qid ? "active" : ""}" data-qid="${escapeHtml(q.qid)}">
       <span class="problem-number">${String(i + 1).padStart(2, "0")}</span>
-      <span class="problem-item-main"><strong>${q.title}</strong><small>${q.difficulty} · ${q.topic}</small></span>
-      <span class="status-icon">${done ? "✓" : ""}</span>
-    </button>`;
-  }).join("") : `<div class="empty-problems">No problems match your search.</div>`;
+      <span class="problem-item-main"><strong>${escapeHtml(q.title)}</strong><small>${escapeHtml(q.difficulty)} · ${escapeHtml(q.topic)}</small></span>
+      <span class="status-icon">${isSolved(q.qid) ? '<span aria-label="Solved">✓</span>' : ""}</span>
+    </button>`).join("") : `<div class="empty-problems">No problems match your search.</div>`;
 
-  els.list.querySelectorAll(".problem-item").forEach(btn => btn.addEventListener("click", () => selectQuestion(btn.dataset.qid)));
-  updateProgress();
+  const all = activeQuestions();
+  const done = all.filter(q => isSolved(q.qid)).length;
+  $("progressText").textContent = `${done}/${all.length}`;
+  $("progressBar").style.width = all.length ? `${done / all.length * 100}%` : "0%";
 }
 
-async function selectQuestion(qid) {
-  if (!qid) return;
-  if (current?.qid !== qid) persistCurrentTimer();
-  current = questions.find(q => q.qid === qid);
-  if (!current) return;
+function selectQuestion(qid) {
+  const next = questions.find(q => q.qid === qid);
+  if (!next) return;
+  if (isBusy()) return toast("Wait for the current run to finish, or press Stop.");
+  if (saveTimer) saveDraft();
+  pauseTimer();
+  clock.startedAt = null;
+  current = next;
 
-  const saved = restoreCodeLocally(qid);
-  const previous = attempts[qid] || {};
-  els.title.textContent = current.title;
-  els.difficulty.textContent = current.difficulty;
-  els.difficulty.className = `difficulty ${String(current.difficulty || "").toLowerCase()}`;
-  els.topic.textContent = current.topic;
-  els.description.innerHTML = displayText(current.description);
-  els.example.textContent = displayText(current.example, "No example provided.");
-  els.constraints.innerHTML = (current.constraints || []).map(c => `<li>${c}</li>`).join("");
-  els.editor.value = saved?.code ?? previous.code ?? starter(current);
-  els.customInput.value = saved?.input ?? previous.input ?? "";
-  els.output.textContent = "";
-  els.status.textContent = "Ready";
-  els.saveState.textContent = saved ? `Saved ${new Date(saved.savedAt).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}` : "Saved locally";
+  // A draft written for an older version of the question no longer fits its tests.
+  const fits = draft => draft && (draft.qv || 1) === current.v ? draft : null;
+  const draft = fits(readLocal("code", {})[codeKey(qid)]);
+  const online = contest ? null : fits(attempts[qid]);
+
+  $("problemTitle").textContent = current.title;
+  $("problemDifficulty").textContent = current.difficulty;
+  $("problemDifficulty").className = `difficulty ${current.difficulty.toLowerCase()}`;
+  $("problemTopic").textContent = current.topic;
+  $("problemPoints").textContent = `${pointsFor(current)} points`;
+  $("problemDescription").innerHTML = safeHtml(current.description);
+  $("exampleBlock").textContent = current.example || "No example provided.";
+  $("constraintsBlock").innerHTML = current.constraints.map(c => `<li>${safeHtml(c)}</li>`).join("");
+  show($("constraintsWrap"), current.constraints.length > 0);
+
+  editor.load(draft?.code ?? online?.code ?? (current.starterCode || "# Write your solution here\n"));
+  $("customInput").value = draft?.input ?? online?.input ?? current.tests.find(t => !t.hidden)?.input ?? "";
+  $("saveState").textContent = draft ? "Saved on this device" : "";
+  clearConsole();
+  setStatus("Ready");
+  resetHints();
   startTimer();
   renderList();
 
-  try {
-    await recordQuestion(session.uid, qid, { opened: true, ...(attempts[qid] || {}) });
-  } catch (error) {
-    console.warn("Could not record question open:", error);
+  if (!attempts[qid]?.opened) {
+    attempts[qid] = { ...attempts[qid], opened: true };
+    inBackground(recordQuestion(session.uid, qid, { opened: true }), "");
   }
 }
 
-function updateProgress() {
-  const solved = Object.values(attempts).filter(x => x.solved).length;
-  const total = questions.length;
-  els.progressText.textContent = `${solved}/${total}`;
-  els.progressBar.style.width = total ? `${(solved / total) * 100}%` : "0%";
+// ---------- Hints ----------
+
+function resetHints() {
+  hintsShown = 0;
+  $("hintList").innerHTML = "";
+  show($("aiHint"), false);
+  show($("hintBox"), !contest && (current.hints.length > 0 || aiEnabled()));
+  show($("showHint"), current.hints.length > 0);
+  $("showHint").disabled = false;
+  $("showHint").textContent = "Show a hint";
+  show($("askAI"), aiEnabled());
 }
 
-async function ensurePyodide() {
-  if (pyodide) return pyodide;
-  els.status.textContent = "Loading Python…";
-  const script = document.createElement("script");
-  script.src = "https://cdn.jsdelivr.net/pyodide/v0.28.2/full/pyodide.js";
-  document.head.appendChild(script);
-  await new Promise((resolve, reject) => { script.onload = resolve; script.onerror = reject; });
-  pyodide = await window.loadPyodide();
-  return pyodide;
+function showNextHint() {
+  const hint = current.hints[hintsShown];
+  if (!hint) return;
+  hintsShown++;
+  $("hintList").insertAdjacentHTML("beforeend", `<li>${safeHtml(hint)}</li>`);
+  const left = current.hints.length - hintsShown;
+  $("showHint").disabled = !left;
+  $("showHint").textContent = left ? `Another hint (${left} left)` : "No more hints";
 }
 
-async function runPython(submissionMode = false) {
-  if (!current) return;
-  pauseTimer();
-  saveCodeLocally();
+async function requestAI(mode, button, target) {
+  const asked = current.qid;
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = "Thinking…";
+  let text;
+  try { text = await askAI({ mode, question: current, code: editor.value, error: lastError }); }
+  catch (error) { text = error.name === "TimeoutError" ? "The AI helper took too long. Try again." : error.message; }
+  button.disabled = false;
+  button.textContent = label;
+  if (current.qid !== asked) return;
+  target.textContent = text;
+  show(target, true);
+}
+
+// ---------- Running code ----------
+
+const setStatus = text => { $("executionStatus").textContent = text; };
+
+function clearConsole() {
+  lastError = "";
+  $("output").textContent = "";
+  $("testResults").innerHTML = "";
+  show($("errorHelp"), false);
+}
+
+function showError(error, helpful = true) {
+  lastError = error;
+  $("errorText").textContent = helpful ? explainError(error) : "";
+  show($("errorHelp"), helpful);
+  show($("aiExplain"), aiEnabled() && !contest);
+}
+
+function setRunning(running) {
+  $("runCode").disabled = $("submitCode").disabled = running;
+  show($("stopCode"), running);
+}
+
+function renderTests(tests, results) {
+  $("testResults").innerHTML = tests.map((t, i) => {
+    const r = results[i];
+    const head = `<summary><span class="${r.pass ? "pass" : "fail"}">${r.pass ? "✓ Passed" : "✗ Failed"}</span> Test ${i + 1}${t.hidden ? " · hidden" : ""}</summary>`;
+    if (t.hidden) return `<details>${head}<p>${r.pass ? "Your answer is right for this input." : "Your code gave a wrong answer for an input you can't see. Think about unusual cases."}</p></details>`;
+    return `<details ${r.pass ? "" : "open"}>${head}
+      ${t.input ? `<b>Input</b><pre>${escapeHtml(t.input)}</pre>` : ""}
+      <b>Expected</b><pre>${escapeHtml(t.expected)}</pre>
+      <b>Your output</b><pre>${escapeHtml(r.out || "(nothing)")}</pre></details>`;
+  }).join("");
+}
+
+async function execute(submitting) {
+  if (!current || !session || isBusy()) return;
+  const question = current;
+  const code = editor.value;
+  const input = $("customInput").value;
+  const inContest = contest;
+  if (submitting && !question.tests.length) return toast("This question has no test cases yet, so it can't be judged.");
+
+  saveDraft();
+  clearConsole();
+  setRunning(true);
+  setStatus(isReady() ? "Running…" : "Loading Python… (first time only)");
+
+  const inputs = submitting ? question.tests.map(t => t.input) : [input];
+  const results = await runPython(code, inputs, () => setStatus(submitting ? "Checking…" : "Running…"));
+  setRunning(false);
+
+  const stopped = results.find(r => r.stopped)?.error;
+  if (stopped === "Stopped." || stopped?.startsWith("Could not load")) {
+    $("output").textContent = stopped;
+    setStatus("Not run");
+    return;
+  }
+
   markPracticeDay();
-  const code = els.editor.value;
-  const customInput = els.customInput.value;
-  els.status.textContent = "Running…";
-  els.output.textContent = "";
+  const record = {
+    ...attempts[question.qid],
+    attempts: (attempts[question.qid]?.attempts || 0) + 1,
+    lastAttempt: new Date().toISOString(),
+    qv: question.v
+  };
+  if (code.length <= MAX_CODE) record.code = code;
+  if (input.length <= MAX_INPUT) record.input = input;
 
-  try {
-    const engine = await ensurePyodide();
-    const codeLines = code.trim() ? code.split("\n").map(line => "        " + line).join("\n") : "        pass";
-    const wrapped = `
-import sys, io, contextlib, traceback
-_output = io.StringIO()
-_input = io.StringIO(${JSON.stringify(customInput)})
-sys.stdin = _input
-try:
-    with contextlib.redirect_stdout(_output), contextlib.redirect_stderr(_output):
-${codeLines}
-except Exception:
-    traceback.print_exc(file=_output)
-_output.getvalue()
-`;
-    const result = await engine.runPythonAsync(wrapped);
-    els.output.textContent = String(result ?? "").trim() || "(No output)";
-    const error = /Traceback|Error:/.test(els.output.textContent);
-    els.status.textContent = error ? "Execution error" : "Executed";
-
-    attempts[current.qid] = {
-      ...(attempts[current.qid] || {}),
-      code,
-      input: customInput,
-      attempts: (attempts[current.qid]?.attempts || 0) + 1,
-      lastAttempt: new Date().toISOString()
-    };
-
-    if (submissionMode) {
-      const expected = current.expectedOutput?.trim();
-      const actual = els.output.textContent.trim();
-      const solved = Boolean(expected) && actual === expected;
-      attempts[current.qid].solved = solved;
-      attempts[current.qid].lastResult = solved ? "accepted" : "wrong";
-      await recordQuestion(session.uid, current.qid, attempts[current.qid]);
-      await syncParticipant();
-      renderList();
-      updateDashboardIfOpen();
-      toast(solved ? "Accepted — problem solved." : "Submission recorded. Try again.");
-    } else {
-      await recordQuestion(session.uid, current.qid, attempts[current.qid]);
-      await syncParticipant();
-      updateDashboardIfOpen();
+  if (submitting) {
+    results.forEach((r, i) => { r.pass = !r.error && tidyOutput(r.out) === tidyOutput(question.tests[i].expected); });
+    const passed = results.filter(r => r.pass).length;
+    const accepted = passed === results.length;
+    // Errors from hidden tests stay general, so they don't reveal the input.
+    const failure = results.find((r, i) => r.error && !question.tests[i].hidden) || results.find(r => r.error);
+    if (failure) {
+      const hidden = question.tests[results.indexOf(failure)].hidden;
+      $("output").textContent = failure.error;
+      showError(failure.error);
+      if (hidden) $("output").textContent = `On a hidden test:\n${failure.error}`;
     }
-    startTimer();
-  } catch (error) {
-    console.error(error);
-    els.output.textContent = error.message || String(error);
-    els.status.textContent = "Could not run";
-    startTimer();
+    renderTests(question.tests, results);
+    setStatus(accepted ? `Accepted · ${passed}/${results.length} passed` : `${passed}/${results.length} passed`);
+    const wasSolved = Boolean(attempts[question.qid]?.solved);
+    Object.assign(record, { passed, total: results.length, lastResult: accepted ? "accepted" : "wrong", solved: wasSolved || accepted });
+    if (accepted && !wasSolved) record.solvedAt = record.lastAttempt;
+    toast(accepted ? "Accepted — all tests passed." : `${passed} of ${results.length} tests passed. Keep going.`);
+    if (accepted && inContest) scoreContest(inContest, question);
+  } else {
+    const [r] = results;
+    $("output").textContent = [r.shown.trimEnd(), r.error].filter(Boolean).join("\n") || "(No output)";
+    if (r.error) showError(r.error);
+    setStatus(r.error ? "Error" : "Finished");
   }
+
+  attempts[question.qid] = record;
+  renderList();
+  if (!$("progressModal").classList.contains("hidden")) renderProgress();
+  const { id, updatedAt, ...clean } = record;
+  inBackground(recordQuestion(session.uid, question.qid, clean).then(syncProgress));
 }
 
-async function syncParticipant() {
-  const solved = Object.values(attempts).filter(x => x.solved).length;
-  const totalAttempts = Object.values(attempts).reduce((sum, x) => sum + (x.attempts || 0), 0);
-  await recordParticipantEvent(session.uid, {
-    name: session.name,
-    solved,
-    attempts: totalAttempts,
-    completion: questions.length ? Math.round((solved / questions.length) * 100) : 0
-  });
-}
+// ---------- Progress dashboard ----------
 
-function getAchievements() {
-  const solved = Object.values(attempts).filter(x => x.solved).length;
-  const attempted = Object.values(attempts).filter(x => (x.attempts || 0) > 0).length;
-  const allSolved = questions.length > 0 && solved >= questions.length;
-  return [
-    ["first", "First Solve", "Solve your first problem", solved >= 1],
-    ["five", "Problem Solver", "Solve 5 problems", solved >= 5],
-    ["ten", "Getting Serious", "Solve 10 problems", solved >= 10],
-    ["half", "Halfway There", "Complete 50% of the lab", questions.length > 0 && solved / questions.length >= 0.5],
-    ["practice", "Persistent", "Attempt 10 problems", attempted >= 10],
-    ["master", "Python Master", "Solve every available problem", allSolved]
-  ];
-}
+function renderProgress() {
+  const s = stats();
+  $("progressSummary").innerHTML = [["Solved", `${s.solved}/${questions.length}`], ["Points", s.points], ["Completion", `${s.completion}%`], ["Total runs", s.attempts]]
+    .map(([label, value]) => `<div><span>${label}</span><strong>${value}</strong></div>`).join("");
 
-function renderDashboard() {
-  const solved = Object.values(attempts).filter(x => x.solved).length;
-  const attempted = Object.values(attempts).filter(x => (x.attempts || 0) > 0).length;
-  const totalAttempts = Object.values(attempts).reduce((sum, x) => sum + (x.attempts || 0), 0);
-  const completion = questions.length ? Math.round((solved / questions.length) * 100) : 0;
-  const streak = calculateStreak();
+  const { length, today } = streak();
+  $("streakValue").textContent = `${length} day${length === 1 ? "" : "s"}`;
+  $("streakHint").textContent = !length ? "Run or submit a problem today to start your streak."
+    : today ? "You've practised today. Come back tomorrow to keep it going." : "Practise today to keep your streak.";
 
-  els.progressSummary.innerHTML = `
-    <div><span>Solved</span><strong>${solved}/${questions.length}</strong></div>
-    <div><span>Completion</span><strong>${completion}%</strong></div>
-    <div><span>Attempted</span><strong>${attempted}</strong></div>
-    <div><span>Total runs</span><strong>${totalAttempts}</strong></div>`;
-
-  els.streakValue.textContent = `${streak} day${streak === 1 ? "" : "s"}`;
-  els.streakHint.textContent = streak ? "Keep practicing today to protect your streak." : "Run or submit a problem today to start your streak.";
-
-  els.achievements.innerHTML = getAchievements().map(([, title, text, earned]) => `
+  const total = questions.length;
+  $("achievementList").innerHTML = [
+    ["First Solve", "Solve your first problem", s.solved >= 1],
+    ["Problem Solver", "Solve 5 problems", s.solved >= 5],
+    ["Getting Serious", "Solve 10 problems", s.solved >= 10],
+    ["Halfway There", "Complete 50% of the lab", total > 0 && s.solved / total >= 0.5],
+    ["Persistent", "Attempt 10 problems", s.attempted >= 10],
+    ["Python Master", "Solve every problem", total > 0 && s.solved === total]
+  ].map(([title, text, earned]) => `
     <div class="achievement ${earned ? "earned" : "locked"}">
       <span class="achievement-icon">${earned ? "✓" : "○"}</span>
       <div><strong>${title}</strong><small>${text}</small></div>
     </div>`).join("");
 
-  const topics = [...new Set(questions.map(q => q.topic).filter(Boolean))];
-  els.topicProgress.innerHTML = topics.length ? topics.map(topic => {
-    const topicQuestions = questions.filter(q => q.topic === topic);
-    const topicSolved = topicQuestions.filter(q => attempts[q.qid]?.solved).length;
-    const pct = topicQuestions.length ? Math.round(topicSolved / topicQuestions.length * 100) : 0;
-    return `<div class="topic-row"><div><span>${topic}</span><strong>${topicSolved}/${topicQuestions.length}</strong></div><div class="topic-track"><span style="width:${pct}%"></span></div></div>`;
-  }).join("") : `<p class="muted">No topic data yet.</p>`;
+  $("topicProgress").innerHTML = [...new Set(questions.map(q => q.topic))].map(topic => {
+    const inTopic = questions.filter(q => q.topic === topic);
+    const done = inTopic.filter(q => attempts[q.qid]?.solved).length;
+    return `<div class="topic-row"><div><span>${escapeHtml(topic)}</span><strong>${done}/${inTopic.length}</strong></div><div class="topic-track"><span style="width:${done / inTopic.length * 100}%"></span></div></div>`;
+  }).join("") || `<p class="muted">No topics yet.</p>`;
 }
 
-function openDashboard() {
-  renderDashboard();
-  els.modal.classList.remove("hidden");
-  els.modal.setAttribute("aria-hidden", "false");
+// ---------- Leaderboard and contests ----------
+
+let opener = null;
+
+function openModal(id) {
+  if (!opener) opener = document.activeElement;
+  document.querySelectorAll(".modal-backdrop").forEach(m => show(m, m.id === id));
+  $(id).querySelector("[data-close]").focus();
 }
 
-function closeDashboard() {
-  els.modal.classList.add("hidden");
-  els.modal.setAttribute("aria-hidden", "true");
+function closeModals() {
+  document.querySelectorAll(".modal-backdrop").forEach(m => show(m, false));
+  opener?.focus?.();
+  opener = null;
 }
 
-function updateDashboardIfOpen() {
-  if (!els.modal.classList.contains("hidden")) renderDashboard();
+let boardRequest = 0;
+
+/** Open the shared list window and fill it when the data arrives. */
+async function openBoard(eyebrow, title, load) {
+  const request = ++boardRequest;
+  $("boardEyebrow").textContent = eyebrow;
+  $("boardTitle").textContent = title;
+  $("boardBody").innerHTML = `<p class="muted">Loading…</p>`;
+  openModal("boardModal");
+  let html;
+  try { html = await load(); }
+  catch (error) {
+    console.warn(error);
+    html = `<p class="muted">${error.code === "permission-denied" ? "This isn't switched on yet. The lab owner needs to publish the latest Firestore rules." : "Could not load this. Check your connection and try again."}</p>`;
+  }
+  if (request === boardRequest) $("boardBody").innerHTML = html;
 }
 
-async function loadSavedAttempts() {
+function rankTable(rows, solvedOf) {
+  if (!rows.length) return `<p class="muted">Nobody is here yet. Be the first.</p>`;
+  return `<table class="rank-table"><thead><tr><th>#</th><th>Name</th><th>Solved</th><th>Points</th></tr></thead><tbody>${rows.map((r, i) => `
+    <tr class="${r.id === session.uid ? "me" : ""}"><td>${i + 1}</td><td>${escapeHtml(r.name)}${r.id === session.uid ? " (you)" : ""}</td><td>${solvedOf(r)}</td><td>${Number(r.points) || 0}</td></tr>`).join("")}</tbody></table>`;
+}
+
+function openLeaderboard() {
+  openBoard("ALL STUDENTS", "Leaderboard", async () => {
+    if (session.demo) return `<p class="muted">The leaderboard needs Firebase to be set up.</p>`;
+    const rows = await getLeaderboard();
+    const button = onBoard
+      ? `<p class="muted">Other students can see your name and points.</p><button class="ghost-btn" data-board="leave">Leave the leaderboard</button>`
+      : `<p class="muted">You're not listed. If you join, other students will see the name “${escapeHtml(session.name)}”, your points and your solved count.</p><button class="primary-btn small" data-board="join">Join the leaderboard</button>`;
+    return `${rankTable(rows, r => Number(r.solved) || 0)}<div class="board-foot">${button}</div>`;
+  });
+}
+
+async function changeBoard(action, button) {
+  button.disabled = true;
   try {
-    const rows = await getParticipantQuestions(session.uid);
-    attempts = {};
-    rows.forEach(row => {
-      attempts[row.id] = { ...row };
-    });
+    if (action === "join") {
+      const { points, solved } = stats();
+      await saveLeaderboardScore(session.uid, { name: session.name, points, solved });
+    } else {
+      await leaveLeaderboard(session.uid);
+    }
+    onBoard = action === "join";
+    openLeaderboard();
   } catch (error) {
-    console.warn("Could not load previous progress:", error);
-    attempts = {};
+    console.warn(error);
+    button.disabled = false;
+    toast("Could not update the leaderboard. Try again.");
   }
 }
 
-els.editor.addEventListener("input", scheduleLocalSave);
-els.customInput.addEventListener("input", scheduleLocalSave);
-els.search.addEventListener("input", () => {
-  searchTerm = els.search.value;
-  renderList();
-});
+let contests = [];
 
-document.querySelector("#runCode").addEventListener("click", () => runPython(false));
-document.querySelector("#submitCode").addEventListener("click", () => runPython(true));
-document.querySelector("#resetCode").addEventListener("click", () => {
-  if (current) {
-    els.editor.value = starter(current);
-    scheduleLocalSave();
-  }
-});
-document.querySelector("#clearInput").addEventListener("click", () => {
-  els.customInput.value = "";
-  scheduleLocalSave();
-});
-document.querySelector("#progressDashboard").addEventListener("click", openDashboard);
-document.querySelector("#closeProgress").addEventListener("click", closeDashboard);
-els.modal.addEventListener("click", e => { if (e.target === els.modal) closeDashboard(); });
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape") closeDashboard();
-  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-    e.preventDefault();
-    runPython(true);
-  }
-});
-document.querySelector("#resetSession").addEventListener("click", () => {
-  if (confirm("Start a new participant session on this browser? Your saved local code for this session will remain available.")) {
-    persistCurrentTimer();
-    clearSession();
-    location.href = "../";
-  }
-});
+function openContests() {
+  openBoard("TIMED", "Contests", async () => {
+    contests = await getContests();
+    if (!contests.length) return `<p class="muted">No contests have been scheduled yet.</p>`;
+    return contests.map(c => {
+      const state = contestState(c);
+      const minutes = Math.round((c.endAt - c.startAt) / 60000);
+      const action = state === "live"
+        ? `<button class="primary-btn small" data-contest="play" data-id="${escapeHtml(c.id)}">Enter</button>`
+        : state === "ended" ? `<button class="secondary-btn" data-contest="standings" data-id="${escapeHtml(c.id)}">Standings</button>` : "";
+      return `<div class="contest-row"><div><strong>${escapeHtml(c.title)}</strong><small>${formatDate(c.startAt)} · ${minutes} min · ${c.qids.length} problem${c.qids.length === 1 ? "" : "s"}</small></div><span class="tag ${state}">${{ live: "Live now", upcoming: "Upcoming", ended: "Finished" }[state]}</span>${action}</div>`;
+    }).join("") + `<p class="muted">When you enter a contest, other students can see your name and score. Hints are off during contests.</p>`;
+  });
+}
 
-window.addEventListener("beforeunload", () => {
-  pauseTimer();
-  saveCodeLocally();
-});
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) {
+function openStandings(c) {
+  openBoard("STANDINGS", c.title, async () => rankTable(await getStandings(c.id), r => (r.solvedIds || []).length));
+}
+
+async function enterContest(c, button) {
+  if (isBusy()) return toast("Wait for the current run to finish, or press Stop.");
+  button.disabled = true;
+  try {
+    const entry = await joinContest(c.id, session.uid, session.name);
+    const first = c.qids.find(id => questions.some(q => q.qid === id));
+    if (!first) throw new Error("This contest has no available questions.");
+    if (saveTimer) saveDraft();
     pauseTimer();
-    saveCodeLocally();
-  } else {
-    startTimer();
+    contest = { ...c, entry };
+    closeModals();
+    showContest();
+    selectQuestion(first);
+  } catch (error) {
+    console.warn(error);
+    button.disabled = false;
+    toast(error.code ? "Could not enter the contest. It may have just ended." : error.message);
+  }
+}
+
+function showContest() {
+  show($("contestBar"), Boolean(contest));
+  document.querySelector(".sidebar-heading .eyebrow").textContent = contest ? "CONTEST" : "PRACTICE";
+  if (contest) {
+    $("contestTitle").textContent = contest.title;
+    tickContest();
+  }
+  filter = "All";
+  $("problemSearch").value = searchTerm = "";
+  renderFilters();
+}
+
+function tickContest() {
+  const left = (contest.endAt - Date.now()) / 1000;
+  $("contestClock").textContent = formatSeconds(left);
+  $("contestScore").textContent = `${contest.entry.points} points`;
+  if (left <= 0 && !isBusy()) {
+    const finished = contest;
+    leaveContest();
+    toast("Time's up. The contest has ended.");
+    openStandings(finished);
+  }
+}
+
+function leaveContest() {
+  if (isBusy()) return toast("Wait for the current run to finish, or press Stop.");
+  if (saveTimer) saveDraft();
+  pauseTimer();
+  const qid = current?.qid;
+  contest = null;
+  showContest();
+  selectQuestion(qid || questions[0]?.qid);
+}
+
+function scoreContest(played, question) {
+  if (played.entry.solvedIds.includes(question.qid)) return;
+  if (contestState(played) !== "live") return toast("The contest has ended, so this one doesn't count.");
+  const solvedIds = [...played.entry.solvedIds, question.qid];
+  const points = solvedIds.reduce((n, id) => n + pointsFor(questions.find(q => q.qid === id)), 0);
+  played.entry = { ...played.entry, points, solvedIds };
+  if (contest === played) tickContest();
+  inBackground(
+    saveContestEntry(played.id, session.uid, { name: session.name, points, solvedIds }).catch(error => {
+      played.entry = { ...played.entry, solvedIds: played.entry.solvedIds.filter(id => id !== question.qid) };
+      played.entry.points = played.entry.solvedIds.reduce((n, id) => n + pointsFor(questions.find(q => q.qid === id)), 0);
+      renderList();
+      throw error;
+    }),
+    "Your contest score was not saved. Submit again."
+  );
+}
+
+// ---------- Events ----------
+
+$("topicFilters").addEventListener("click", e => {
+  const button = e.target.closest("[data-topic]");
+  if (!button) return;
+  filter = button.dataset.topic;
+  renderFilters();
+  renderList();
+});
+$("problemList").addEventListener("click", e => {
+  const button = e.target.closest("[data-qid]");
+  if (button) selectQuestion(button.dataset.qid);
+});
+$("problemSearch").addEventListener("input", e => { searchTerm = e.target.value; renderList(); });
+$("customInput").addEventListener("input", scheduleSave);
+$("codeEditor").addEventListener("focusin", warmUp, { once: true });
+$("runCode").addEventListener("click", () => execute(false));
+$("submitCode").addEventListener("click", () => execute(true));
+$("stopCode").addEventListener("click", stop);
+$("resetCode").addEventListener("click", () => {
+  if (!current) return;
+  editor.replace(current.starterCode || "# Write your solution here\n");
+  editor.focus();
+  toast("Starter code restored. Press Ctrl+Z to undo.");
+});
+$("clearInput").addEventListener("click", () => { $("customInput").value = ""; scheduleSave(); });
+$("showHint").addEventListener("click", showNextHint);
+$("askAI").addEventListener("click", () => requestAI("hint", $("askAI"), $("aiHint")));
+$("aiExplain").addEventListener("click", () => requestAI("error", $("aiExplain"), $("errorText")));
+$("progressDashboard").addEventListener("click", () => { if (session) { renderProgress(); openModal("progressModal"); } });
+$("openLeaderboard").addEventListener("click", () => session && openLeaderboard());
+$("openContests").addEventListener("click", () => session && openContests());
+$("contestStandings").addEventListener("click", () => openStandings(contest));
+$("leaveContest").addEventListener("click", leaveContest);
+$("boardBody").addEventListener("click", e => {
+  const button = e.target.closest("button");
+  if (!button) return;
+  if (button.dataset.board) return changeBoard(button.dataset.board, button);
+  const chosen = contests.find(c => c.id === button.dataset.id);
+  if (chosen) button.dataset.contest === "play" ? enterContest(chosen, button) : openStandings(chosen);
+});
+document.querySelectorAll(".modal-backdrop").forEach(m => m.addEventListener("click", e => {
+  if (e.target === m || e.target.closest("[data-close]")) closeModals();
+}));
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && document.querySelector(".modal-backdrop:not(.hidden)")) closeModals();
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !e.defaultPrevented) {
+    e.preventDefault();
+    execute(true);
   }
 });
+$("googleSignIn").addEventListener("click", async () => {
+  try {
+    await signInWithGoogle({ name: session.name, keepGuest: true });
+    location.reload();
+  } catch (error) {
+    console.warn(error);
+    if (!/popup-closed|cancelled-popup/.test(error.code)) {
+      toast(/operation-not-allowed|unauthorized-domain/.test(error.code) ? "Google sign-in isn't switched on for this lab yet." : "Google sign-in didn't work. Try again.");
+    }
+  }
+});
+$("resetSession").addEventListener("click", async () => {
+  if (!session) return;
+  const message = session.google
+    ? "Sign out? Your progress is saved to your Google account."
+    : "Start a new session? You are a guest, so you can't get this progress back afterwards. To keep it, cancel and choose “Save with Google”.";
+  if (!confirm(message)) return;
+  try {
+    session = null; // stop the page saving drafts for the old student
+    await endStudentSession();
+    location.href = "../";
+  } catch (error) {
+    console.warn(error);
+    alert("Could not end the session. Check your connection and reload the page.");
+  }
+});
+window.addEventListener("pagehide", () => { pauseTimer(); if (saveTimer) saveDraft(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { pauseTimer(); if (saveTimer) saveDraft(); } else startTimer();
+});
 
-session = getSavedSession();
-if (!session) {
-  window.location.href = "../";
-} else {
-  session = await startAnonymousSession(session.name);
-  els.name.textContent = session.name;
-  loadTimers();
-  await loadQuestions();
-  await loadSavedAttempts();
-  renderList();
-  await selectQuestion(questions[0]?.qid);
-  await syncParticipant();
+// ---------- Start ----------
+
+async function start() {
+  const saved = getSavedSession();
+  if (!saved) return location.replace("../");
+  await loadFirebase();
+  session = await startStudentSession(saved.name);
+  $("studentName").textContent = session.name;
+  $("resetSession").textContent = session.google ? "Sign out" : "New session";
+  show($("googleSignIn"), !session.google && !session.demo);
+  timers = readLocal("timers", {});
+
+  const [bank, rows] = await Promise.all([
+    getQuestions(),
+    getParticipantQuestions(session.uid).catch(error => {
+      console.warn(error);
+      return null;
+    })
+  ]);
+  questions = sortQuestions(bank.map(normaliseQuestion));
+  attempts = Object.fromEntries((rows || []).map(({ id, ...row }) => [id, row]));
+  renderFilters();
+  selectQuestion((questions.find(q => !attempts[q.qid]?.solved) || questions[0])?.qid);
+
+  onBoard = await isOnLeaderboard(session.uid).catch(() => false);
+  // Never overwrite saved totals when the earlier progress could not be read.
+  if (rows) inBackground(syncProgress(), "");
+  else toast("Could not load your earlier progress. Reload the page to try again.");
 }
+
+start().catch(error => {
+  console.error(error);
+  $("problemTitle").textContent = "Could not open the lab";
+  $("problemDescription").textContent = "Check your internet connection and reload the page.";
+});

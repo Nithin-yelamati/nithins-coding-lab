@@ -1,0 +1,27 @@
+name = "coding-lab-ai"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "python-coding-lab"
+ALLOWED_ORIGINS = "https://nithin-yelamati.github.io,http://localhost:8000"
+MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8"
+
+[ai]
+binding = "AI"
+
+# At most 5 questions a minute for each student.
+[[ratelimits]]
+name = "USER_LIMIT"
+namespace_id = "7101"
+  [ratelimits.simple]
+  limit = 5
+  period = 60
+
+# At most 20 a minute for each network, so a classroom can still use it.
+[[ratelimits]]
+name = "IP_LIMIT"
+namespace_id = "7102"
+  [ratelimits.simple]
+  limit = 20
+  period = 60

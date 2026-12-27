@@ -19,8 +19,7 @@
   <meta name="twitter:title" content="Nithin's Coding Lab | Python Coding Practice">
   <meta name="twitter:description" content="A free browser-based Python coding practice platform.">
   <title>Nithin's Coding Lab | Python Coding Practice</title>
-  <link rel="stylesheet" href="css/app.css">
-  <link rel="stylesheet" href="css/app.css?v=human-ui-2">
+  <link rel="stylesheet" href="css/app.css?v=3">
 </head>
 <body class="landing-body">
   <main class="landing-shell">
@@ -28,27 +27,28 @@
       <div class="brand-mark">PY</div>
       <p class="eyebrow">NITHIN'S CODING LAB</p>
       <h1>Learn Python.<br><span>Build by solving.</span></h1>
-      <p class="hero-copy">Practice Python problems directly in your browser. No account or password required.</p>
+      <p class="hero-copy">Practice Python problems directly in your browser. No account needed. Sign in with Google only if you want your progress on every device.</p>
       <form id="nameForm" class="name-form">
         <label for="participantName">Your name</label>
         <input id="participantName" name="name" autocomplete="name" maxlength="60" placeholder="Enter your name" required>
         <button class="primary-btn" type="submit">Start Coding <span>→</span></button>
+        <button id="googleStart" class="secondary-btn google-btn hidden" type="button">Continue with Google</button>
       </form>
-      <p id="landingStatus" class="muted"></p>
+      <p id="landingStatus" class="muted" role="status"></p>
     </section>
     <aside class="landing-side">
       <div class="feature">
         <span>01</span><div><strong>Practice</strong><p>Curated Python questions from basics to problem solving.</p></div>
       </div>
       <div class="feature">
-        <span>02</span><div><strong>Run</strong><p>Execute Python in your browser using Pyodide.</p></div>
+        <span>02</span><div><strong>Run</strong><p>Write real Python and check it against several test cases.</p></div>
       </div>
       <div class="feature">
-        <span>03</span><div><strong>Track</strong><p>Your progress is saved automatically while you solve.</p></div>
+        <span>03</span><div><strong>Track</strong><p>Streaks, points, a leaderboard and timed contests.</p></div>
       </div>
     </aside>
   </main>
   <footer class="landing-footer">Nithin's Coding Lab · Built for focused practice</footer>
-  <script type="module" src="js/landing.js"></script>
+  <script type="module" src="js/landing.js?v=3"></script>
 </body>
 </html>
