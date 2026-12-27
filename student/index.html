@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Practice · Nithin's Coding Lab</title>
-  <link rel="stylesheet" href="../css/app.css?v=3">
-  <link rel="stylesheet" href="../css/student.css?v=3">
+  <title>Practice | Nithin's Coding Lab</title>
+  <link rel="stylesheet" href="../css/app.css?v=4">
+  <link rel="stylesheet" href="../css/student.css?v=4">
 </head>
 <body class="app-body">
   <header class="topbar">
@@ -25,41 +25,27 @@
       <div id="contestBar" class="contest-bar hidden">
         <strong id="contestTitle"></strong>
         <div><span id="contestClock" class="contest-clock"></span><span id="contestScore"></span></div>
-        <div class="contest-actions"><button id="contestStandings" class="secondary-btn">Standings</button><button id="leaveContest" class="ghost-btn">Exit</button></div>
+        <div class="contest-actions"><button id="contestStandings">Standings</button><button id="leaveContest">Leave contest</button></div>
       </div>
-      <div class="sidebar-heading">
-        <div><p class="eyebrow">PRACTICE</p><h2>Problems</h2></div>
-        <span id="progressText" class="progress-count">0/0</span>
-      </div>
-      <div class="progress-track"><div id="progressBar" class="progress-fill"></div></div>
+      <div class="sidebar-heading"><h2 id="listTitle">Problems</h2><span id="progressText" class="progress-count">0/0</span></div>
       <div class="sidebar-tools">
-        <label class="search-box" aria-label="Search problems">
-          <span aria-hidden="true">⌕</span>
-          <input id="problemSearch" type="search" placeholder="Search problems…" autocomplete="off">
-        </label>
-        <div id="topicFilters" class="topic-filters"></div>
+        <input id="problemSearch" type="search" aria-label="Search problems" placeholder="Search" autocomplete="off">
+        <select id="topicFilter" aria-label="Topic"></select>
       </div>
       <div id="problemList" class="problem-list"></div>
     </aside>
 
     <section class="problem-panel">
       <div class="problem-header">
-        <div>
-          <div class="problem-meta"><span id="problemDifficulty" class="difficulty"></span><span id="problemTopic"></span><span id="problemPoints"></span></div>
-          <h1 id="problemTitle">Loading…</h1>
-          <div class="problem-tools">
-            <span class="timer-pill">⏱ <strong id="problemTimer">00:00</strong></span>
-            <span id="saveState" class="save-state"></span>
-          </div>
-        </div>
+        <h1 id="problemTitle">Loading…</h1>
+        <p class="problem-facts"><span id="problemDifficulty" class="difficulty"></span><span id="problemPoints"></span><span>Time <span id="problemTimer">00:00</span></span></p>
       </div>
       <article id="problemDescription" class="problem-content"></article>
-      <div class="examples-grid">
-        <div><h3>Example</h3><pre id="exampleBlock"></pre></div>
-        <div id="constraintsWrap"><h3>Notes</h3><ul id="constraintsBlock"></ul></div>
-      </div>
+      <h3>Example</h3>
+      <pre id="exampleBlock"></pre>
+      <div id="constraintsWrap"><h3>Keep in mind</h3><ul id="constraintsBlock"></ul></div>
       <section id="hintBox" class="hint-box" aria-label="Hints">
-        <div class="hint-head"><h3>Stuck?</h3><div><button id="showHint" class="secondary-btn">Show a hint</button><button id="askAI" class="secondary-btn hidden">Ask AI</button></div></div>
+        <div class="hint-head"><button id="showHint" class="text-btn">Show a hint</button><button id="askAI" class="text-btn hidden">Ask AI</button></div>
         <ol id="hintList"></ol>
         <p id="aiHint" class="ai-answer hidden" aria-live="polite"></p>
       </section>
@@ -67,21 +53,21 @@
 
     <section class="editor-panel">
       <div class="editor-toolbar">
-        <div class="toolbar-left"><span class="live-dot"></span><span>Python 3</span></div>
+        <span id="saveState" class="save-state"></span>
         <div class="toolbar-actions">
           <button id="resetCode" class="ghost-btn">Reset</button>
           <button id="stopCode" class="stop-btn hidden">Stop</button>
           <button id="runCode" class="secondary-btn">Run</button>
-          <button id="submitCode" class="primary-btn small" title="Ctrl + Enter">Submit</button>
+          <button id="submitCode" class="primary-btn" title="Ctrl + Enter">Submit</button>
         </div>
       </div>
       <div id="codeEditor" class="code-editor-host"></div>
       <div class="input-panel">
-        <div class="input-head"><label for="customInput">Custom input (used by Run)</label><button id="clearInput" class="text-btn">Clear</button></div>
+        <div class="input-head"><label for="customInput">Input for Run</label><button id="clearInput" class="text-btn">Clear</button></div>
         <textarea id="customInput" spellcheck="false" placeholder="One line for each input() call…"></textarea>
       </div>
       <div class="console">
-        <div class="console-head"><span>Console</span><span id="executionStatus" role="status">Ready</span></div>
+        <div id="executionStatus" role="status"></div>
         <div class="console-body">
           <pre id="output"></pre>
           <div id="errorHelp" class="error-help hidden"><p id="errorText"></p><button id="aiExplain" class="text-btn hidden">Ask AI about this error</button></div>
@@ -93,30 +79,29 @@
 
   <div id="progressModal" class="modal-backdrop hidden">
     <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="progressModalTitle">
-      <div class="modal-head">
-        <div><p class="eyebrow">YOUR PRACTICE</p><h2 id="progressModalTitle">Progress dashboard</h2></div>
-        <button class="icon-btn" data-close aria-label="Close">×</button>
+      <div class="modal-head"><h2 id="progressModalTitle">Your progress</h2><button class="ghost-btn" data-close>Close</button></div>
+      <div class="progress-layout">
+        <div><div id="progressMuggu"></div><p class="muggu-key">Your muggu fills in from the centre as you solve problems.</p></div>
+        <div>
+          <p id="progressSummary" class="progress-summary"></p>
+          <p id="streakLine"></p>
+          <h3>Topics</h3>
+          <div id="topicProgress"></div>
+          <h3>Milestones</h3>
+          <ul id="achievementList" class="achievement-list"></ul>
+        </div>
       </div>
-      <div id="progressSummary" class="progress-summary"></div>
-      <div class="dashboard-grid">
-        <div class="dashboard-card"><div class="card-title">Coding streak</div><div id="streakValue" class="big-number">0 days</div><div id="streakHint" class="muted"></div></div>
-        <div class="dashboard-card"><div class="card-title">Achievements</div><div id="achievementList" class="achievement-list"></div></div>
-      </div>
-      <div class="dashboard-card"><div class="card-title">Topic progress</div><div id="topicProgress"></div></div>
     </section>
   </div>
 
   <div id="boardModal" class="modal-backdrop hidden">
     <section class="modal-card narrow" role="dialog" aria-modal="true" aria-labelledby="boardTitle">
-      <div class="modal-head">
-        <div><p id="boardEyebrow" class="eyebrow"></p><h2 id="boardTitle"></h2></div>
-        <button class="icon-btn" data-close aria-label="Close">×</button>
-      </div>
+      <div class="modal-head"><h2 id="boardTitle"></h2><button class="ghost-btn" data-close>Close</button></div>
       <div id="boardBody"></div>
     </section>
   </div>
 
   <div id="toast" class="toast" role="status"></div>
-  <script type="module" src="../js/student.js?v=3"></script>
+  <script type="module" src="../js/student.js?v=4"></script>
 </body>
 </html>

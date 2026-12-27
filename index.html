@@ -6,7 +6,7 @@
   <meta name="description" content="Nithin's Coding Lab is a free Python coding practice platform where students learn Python by solving programming problems in their browser.">
   <meta name="robots" content="index, follow">
   <meta name="author" content="Nithin Yelamati">
-  <meta name="theme-color" content="#0b1018">
+  <meta name="theme-color" content="#ffffff">
   <link rel="canonical" href="https://nithin-yelamati.github.io/nithins-coding-lab/">
 
   <meta property="og:type" content="website">
@@ -19,36 +19,72 @@
   <meta name="twitter:title" content="Nithin's Coding Lab | Python Coding Practice">
   <meta name="twitter:description" content="A free browser-based Python coding practice platform.">
   <title>Nithin's Coding Lab | Python Coding Practice</title>
-  <link rel="stylesheet" href="css/app.css?v=3">
+  <link rel="stylesheet" href="css/app.css?v=4">
+  <link rel="stylesheet" href="css/landing.css?v=4">
 </head>
-<body class="landing-body">
-  <main class="landing-shell">
-    <section class="hero-card">
-      <div class="brand-mark">PY</div>
-      <p class="eyebrow">NITHIN'S CODING LAB</p>
-      <h1>Learn Python.<br><span>Build by solving.</span></h1>
-      <p class="hero-copy">Practice Python problems directly in your browser. No account needed. Sign in with Google only if you want your progress on every device.</p>
-      <form id="nameForm" class="name-form">
-        <label for="participantName">Your name</label>
-        <input id="participantName" name="name" autocomplete="name" maxlength="60" placeholder="Enter your name" required>
-        <button class="primary-btn" type="submit">Start Coding <span>→</span></button>
-        <button id="googleStart" class="secondary-btn google-btn hidden" type="button">Continue with Google</button>
-      </form>
-      <p id="landingStatus" class="muted" role="status"></p>
-    </section>
-    <aside class="landing-side">
-      <div class="feature">
-        <span>01</span><div><strong>Practice</strong><p>Curated Python questions from basics to problem solving.</p></div>
-      </div>
-      <div class="feature">
-        <span>02</span><div><strong>Run</strong><p>Write real Python and check it against several test cases.</p></div>
-      </div>
-      <div class="feature">
-        <span>03</span><div><strong>Track</strong><p>Streaks, points, a leaderboard and timed contests.</p></div>
-      </div>
-    </aside>
-  </main>
-  <footer class="landing-footer">Nithin's Coding Lab · Built for focused practice</footer>
-  <script type="module" src="js/landing.js?v=3"></script>
+<body>
+  <div class="page">
+    <header class="site-head">
+      <span class="brand">Nithin's Coding Lab</span>
+      <a href="https://github.com/Nithin-yelamati/nithins-coding-lab">Source on GitHub</a>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div>
+          <h1>Learn Python by&nbsp;writing&nbsp;it</h1>
+          <p class="hero-copy">Short problems, from your first print() to binary search. You write the code here, run it here, and find out straight away which cases it gets wrong.</p>
+          <form id="nameForm">
+            <label class="field-label" for="participantName">What should we call you?</label>
+            <div class="name-row">
+              <input id="participantName" name="name" autocomplete="name" maxlength="60" placeholder="Your name" required>
+              <button class="primary-btn" type="submit">Start coding</button>
+            </div>
+          </form>
+          <p id="googleLine" class="google-line hidden">Or <button id="googleStart" class="text-btn" type="button">continue with Google</button> to keep your progress on every device.</p>
+          <p id="landingStatus" class="muted" role="status"></p>
+        </div>
+        <div>
+          <div id="floor" class="floor"></div>
+          <div class="muggu-note">
+            <p>This is a <span lang="te">ముగ్గు</span> (muggu), drawn at doorsteps in Telugu homes. It is all dots and loops, so code can draw it: <code id="mugguCall">muggu(3, 10)</code></p>
+            <button id="drawAnother" class="secondary-btn" type="button">Draw another</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="band">
+        <div>
+          <h2>What you'll work through</h2>
+          <p>Start at the top if you're new. If you already know the basics, begin wherever it gets hard.</p>
+        </div>
+        <ul id="topicIndex" class="topic-index"></ul>
+      </section>
+
+      <section class="band">
+        <div>
+          <h2>Wrong answers tell you why</h2>
+          <p>This code gets the largest number right until every number is negative. The lab tries cases like that and shows you the one that broke.</p>
+        </div>
+        <div class="demo">
+<pre>largest = 0
+<span class="key">for</span> n <span class="key">in</span> numbers:
+    <span class="key">if</span> n &gt; largest:
+        largest = n
+<span class="key">print</span>(largest)</pre>
+          <div>
+            <p class="verdict">Test 2 failed</p>
+            <dl><dt>Input</dt><dd>-9 -2 -30</dd><dt>Expected</dt><dd>-2</dd><dt>Your output</dt><dd>0</dd></dl>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="landing-footer">
+      <span>Made in Hyderabad by <a href="https://github.com/Nithin-yelamati">Nithin Yelamati</a></span>
+      <span>Free to use</span>
+    </footer>
+  </div>
+  <script type="module" src="js/landing.js?v=4"></script>
 </body>
 </html>

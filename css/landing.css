@@ -1,0 +1,53 @@
+.site-head { display: flex; justify-content: space-between; align-items: baseline; padding: 24px 0; }
+.page { width: min(1160px, 100% - 48px); margin: 0 auto; }
+
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 72px; align-items: center; padding: 20px 0 104px; }
+.hero h1 { font-size: clamp(44px, 6vw, 80px); line-height: 1; letter-spacing: -.03em; }
+.hero-copy { max-width: 27em; margin: 26px 0 38px; font-size: 20px; color: var(--soft); }
+.name-row { display: flex; gap: 10px; max-width: 460px; }
+.name-row input { flex: 1; min-width: 0; padding: 12px 18px 11px; border-radius: 99px; }
+.name-row .primary-btn { padding: 12px 24px 11px; }
+.google-line { margin-top: 16px; color: var(--soft); }
+.google-line button { color: var(--neel); text-decoration: underline; text-underline-offset: 3px; padding: 0; }
+#landingStatus { min-height: 26px; margin-top: 10px; }
+
+/* Muggulu are drawn at dawn, so the floor is lit from the horizon up. */
+.floor { background: linear-gradient(#1f2ea8 0%, #3246d6 48%, #8d7be0 72%, #f59a62 91%, #ffb92e 100%); border-radius: 4px 4px 220px 220px; padding: 44px 44px 108px; }
+.floor .muggu-line { stroke: #fff; }
+.floor .muggu-dot { fill: var(--turmeric); }
+.muggu-note { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-top: 18px; color: var(--soft); font-size: 16px; }
+.muggu-note p { max-width: 24em; }
+.muggu-note [lang=te] { font-family: var(--serif); color: var(--ink); }
+.muggu-note code { color: var(--ink); white-space: nowrap; }
+
+.band { border-top: 1px solid var(--line); padding: 72px 0 88px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 40px 72px; }
+.band h2 { font-size: 38px; }
+.band > div:first-child p { margin-top: 16px; color: var(--soft); max-width: 22em; }
+.topic-index { list-style: none; padding: 0; columns: 2; column-gap: 56px; }
+.topic-index li { break-inside: avoid; padding-bottom: 26px; }
+.topic-index strong { font: 400 23px/1.3 var(--serif); }
+.topic-index span { display: block; color: var(--soft); }
+
+.demo { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.demo > * { padding: 24px 26px; }
+.demo pre { background: var(--mist); font-size: 15px; }
+.demo .key { color: var(--neel); } .demo .str { color: var(--kumkum); }
+.demo dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 20px; }
+.demo dt { color: var(--soft); } .demo dd { margin: 0; font-family: var(--mono); font-size: 15px; }
+.demo .verdict { margin-bottom: 14px; color: var(--kumkum); font-weight: 550; }
+
+.landing-footer { border-top: 1px solid var(--line); padding: 28px 0 44px; display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; color: var(--soft); }
+
+@media (max-width: 860px) {
+  .hero, .band { grid-template-columns: minmax(0, 1fr); gap: 44px; }
+  .hero { padding: 16px 0 64px; }
+  .band { padding: 48px 0 56px; gap: 28px; }
+  .floor { max-width: 440px; margin: 0 auto; padding: 30px 30px 84px; }
+}
+@media (max-width: 560px) {
+  .page { width: calc(100% - 36px); }
+  .topic-index { columns: 1; }
+  .topic-index li { padding-bottom: 18px; }
+  .demo { grid-template-columns: 1fr; }
+  .muggu-note { flex-direction: column; gap: 12px; }
+}

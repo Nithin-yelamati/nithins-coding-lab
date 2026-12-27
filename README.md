@@ -62,6 +62,10 @@ There is no build step for the site itself.
 - `vendor/editor.js` is CodeMirror, bundled from `tools/editor` with `npm install && npm run build`.
 - `tests/` checks the security rules in the Firestore emulator (needs Java): `cd tests && npm install && npm test`. GitHub Actions runs it when the rules change.
 
+## Design
+
+The pattern on the home page is a muggu, drawn by `js/muggu.js`. Colours come from muggu powders. Type is Tiro Telugu, Anek Latin and Red Hat Mono, stored in `fonts/` under the SIL Open Font License.
+
 ## Limits
 
 Code is judged in the student's own browser. A student with developer tools can read the hidden tests or send a false score. That is fine for practice and friendly contests, but not for graded exams, which need judging on a server.

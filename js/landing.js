@@ -2,6 +2,7 @@ import {
   loadFirebase, isFirebaseReady, startStudentSession, getSavedSession,
   currentStudent, endStudentSession, signInWithGoogle
 } from "../firebase/firebase-service.js";
+import { drawMuggu } from "./muggu.js";
 
 const form = document.querySelector("#nameForm");
 const input = document.querySelector("#participantName");
@@ -17,7 +18,7 @@ if (saved) {
 
 // Loaded before the click, because browsers block popups that open late.
 if (isFirebaseReady()) {
-  loadFirebase().then(() => googleButton.classList.remove("hidden")).catch(error => console.warn(error));
+  loadFirebase().then(() => document.querySelector("#googleLine").classList.remove("hidden")).catch(error => console.warn(error));
 }
 
 function busy(on) {
@@ -72,3 +73,36 @@ googleButton.addEventListener("click", async () => {
       : "Google sign-in didn't work. Try again, or start with your name.";
   }
 });
+
+// ---------- The muggu ----------
+
+let size = 3;
+let pattern = 10;
+
+function redraw() {
+  drawMuggu(document.querySelector("#floor"), { size, pattern, animate: true });
+  document.querySelector("#mugguCall").textContent = `muggu(${size}, ${pattern})`;
+}
+
+document.querySelector("#drawAnother").addEventListener("click", () => {
+  size = 2 + Math.floor(Math.random() * 3);
+  pattern = 1 + Math.floor(Math.random() * 999);
+  redraw();
+});
+redraw();
+
+// ---------- Topics, from the starter questions ----------
+
+fetch("data/questions.json").then(r => r.json()).then(questions => {
+  const list = document.querySelector("#topicIndex");
+  for (const topic of new Set(questions.map(q => q.topic))) {
+    const titles = questions.filter(q => q.topic === topic).map(q => q.title);
+    const item = document.createElement("li");
+    const name = document.createElement("strong");
+    const detail = document.createElement("span");
+    name.textContent = topic;
+    detail.textContent = `${titles.length} problems, starting with ${titles[0]}`;
+    item.append(name, detail);
+    list.append(item);
+  }
+}).catch(error => console.warn(error));

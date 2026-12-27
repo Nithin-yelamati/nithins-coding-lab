@@ -10,6 +10,7 @@ import {
   escapeHtml, normaliseQuestion, sortQuestions, safeHtml, tidyOutput,
   pointsFor, formatDate, formatSeconds, contestState
 } from "./shared.js";
+import { drawMuggu } from "./muggu.js";
 import { createEditor } from "../vendor/editor.js";
 
 const $ = id => document.getElementById(id);
@@ -164,8 +165,8 @@ function scheduleSave() {
 function renderFilters() {
   const topics = ["All", ...new Set(activeQuestions().map(q => q.topic))];
   if (!topics.includes(filter)) filter = "All";
-  $("topicFilters").innerHTML = topics.map(t =>
-    `<button class="filter-btn ${t === filter ? "active" : ""}" aria-pressed="${t === filter}" data-topic="${escapeHtml(t)}">${escapeHtml(t)}</button>`).join("");
+  $("topicFilter").innerHTML = topics.map(t => `<option value="${escapeHtml(t)}">${t === "All" ? "All topics" : escapeHtml(t)}</option>`).join("");
+  $("topicFilter").value = filter;
 }
 
 function renderList() {
@@ -173,17 +174,18 @@ function renderList() {
   const visible = activeQuestions().filter(q =>
     (filter === "All" || q.topic === filter) &&
     (!term || `${q.qid} ${q.title} ${q.topic} ${q.difficulty}`.toLowerCase().includes(term)));
-  $("problemList").innerHTML = visible.length ? visible.map((q, i) => `
+  const topics = [...new Set(visible.map(q => q.topic))];
+  $("problemList").innerHTML = topics.map(topic => `
+    <h3 class="topic-name">${escapeHtml(topic)}</h3>
+    ${visible.filter(q => q.topic === topic).map(q => `
     <button class="problem-item ${current?.qid === q.qid ? "active" : ""}" data-qid="${escapeHtml(q.qid)}">
-      <span class="problem-number">${String(i + 1).padStart(2, "0")}</span>
-      <span class="problem-item-main"><strong>${escapeHtml(q.title)}</strong><small>${escapeHtml(q.difficulty)} · ${escapeHtml(q.topic)}</small></span>
-      <span class="status-icon">${isSolved(q.qid) ? '<span aria-label="Solved">✓</span>' : ""}</span>
-    </button>`).join("") : `<div class="empty-problems">No problems match your search.</div>`;
+      <span class="dot ${isSolved(q.qid) ? "solved" : ""}"${isSolved(q.qid) ? ' role="img" aria-label="Solved"' : ""}></span>
+      <span class="title">${escapeHtml(q.title)}</span>
+      ${q.difficulty === "Easy" ? "" : `<span class="difficulty ${q.difficulty.toLowerCase()}">${q.difficulty}</span>`}
+    </button>`).join("")}`).join("") || `<p class="empty-problems">Nothing matches. Try a different word or topic.</p>`;
 
   const all = activeQuestions();
-  const done = all.filter(q => isSolved(q.qid)).length;
-  $("progressText").textContent = `${done}/${all.length}`;
-  $("progressBar").style.width = all.length ? `${done / all.length * 100}%` : "0%";
+  $("progressText").textContent = `${all.filter(q => isSolved(q.qid)).length}/${all.length}`;
 }
 
 function selectQuestion(qid) {
@@ -203,7 +205,6 @@ function selectQuestion(qid) {
   $("problemTitle").textContent = current.title;
   $("problemDifficulty").textContent = current.difficulty;
   $("problemDifficulty").className = `difficulty ${current.difficulty.toLowerCase()}`;
-  $("problemTopic").textContent = current.topic;
   $("problemPoints").textContent = `${pointsFor(current)} points`;
   $("problemDescription").innerHTML = safeHtml(current.description);
   $("exampleBlock").textContent = current.example || "No example provided.";
@@ -214,7 +215,7 @@ function selectQuestion(qid) {
   $("customInput").value = draft?.input ?? online?.input ?? current.tests.find(t => !t.hidden)?.input ?? "";
   $("saveState").textContent = draft ? "Saved on this device" : "";
   clearConsole();
-  setStatus("Ready");
+  setStatus("");
   resetHints();
   startTimer();
   renderList();
@@ -265,7 +266,10 @@ async function requestAI(mode, button, target) {
 
 // ---------- Running code ----------
 
-const setStatus = text => { $("executionStatus").textContent = text; };
+function setStatus(text, tone = "") {
+  $("executionStatus").textContent = text || "Output";
+  $("executionStatus").className = tone;
+}
 
 function clearConsole() {
   lastError = "";
@@ -289,12 +293,12 @@ function setRunning(running) {
 function renderTests(tests, results) {
   $("testResults").innerHTML = tests.map((t, i) => {
     const r = results[i];
-    const head = `<summary><span class="${r.pass ? "pass" : "fail"}">${r.pass ? "✓ Passed" : "✗ Failed"}</span> Test ${i + 1}${t.hidden ? " · hidden" : ""}</summary>`;
+    const head = `<summary><span class="${r.pass ? "pass" : "fail"}">Test ${i + 1} ${r.pass ? "passed" : "failed"}</span>${t.hidden ? " (hidden)" : ""}</summary>`;
     if (t.hidden) return `<details>${head}<p>${r.pass ? "Your answer is right for this input." : "Your code gave a wrong answer for an input you can't see. Think about unusual cases."}</p></details>`;
-    return `<details ${r.pass ? "" : "open"}>${head}
-      ${t.input ? `<b>Input</b><pre>${escapeHtml(t.input)}</pre>` : ""}
-      <b>Expected</b><pre>${escapeHtml(t.expected)}</pre>
-      <b>Your output</b><pre>${escapeHtml(r.out || "(nothing)")}</pre></details>`;
+    return `<details ${r.pass ? "" : "open"}>${head}<dl>
+      ${t.input ? `<dt>Input</dt><dd><pre>${escapeHtml(t.input)}</pre></dd>` : ""}
+      <dt>Expected</dt><dd><pre>${escapeHtml(t.expected)}</pre></dd>
+      <dt>Your output</dt><dd><pre>${escapeHtml(r.out || "(nothing)")}</pre></dd></dl></details>`;
   }).join("");
 }
 
@@ -307,6 +311,7 @@ async function execute(submitting) {
   if (submitting && !question.tests.length) return toast("This question has no test cases yet, so it can't be judged.");
 
   saveDraft();
+  $("toast").classList.remove("show");
   clearConsole();
   setRunning(true);
   setStatus(isReady() ? "Running…" : "Loading Python… (first time only)");
@@ -345,17 +350,17 @@ async function execute(submitting) {
       if (hidden) $("output").textContent = `On a hidden test:\n${failure.error}`;
     }
     renderTests(question.tests, results);
-    setStatus(accepted ? `Accepted · ${passed}/${results.length} passed` : `${passed}/${results.length} passed`);
+    setStatus(accepted ? `Accepted, ${passed}/${results.length} tests passed` : `${passed}/${results.length} tests passed`, accepted ? "good" : "bad");
     const wasSolved = Boolean(attempts[question.qid]?.solved);
     Object.assign(record, { passed, total: results.length, lastResult: accepted ? "accepted" : "wrong", solved: wasSolved || accepted });
     if (accepted && !wasSolved) record.solvedAt = record.lastAttempt;
-    toast(accepted ? "Accepted — all tests passed." : `${passed} of ${results.length} tests passed. Keep going.`);
+    if (accepted && !wasSolved) toast(`Solved. ${pointsFor(question)} points added.`);
     if (accepted && inContest) scoreContest(inContest, question);
   } else {
     const [r] = results;
     $("output").textContent = [r.shown.trimEnd(), r.error].filter(Boolean).join("\n") || "(No output)";
     if (r.error) showError(r.error);
-    setStatus(r.error ? "Error" : "Finished");
+    setStatus(r.error ? "Error" : "Finished", r.error ? "bad" : "");
   }
 
   attempts[question.qid] = record;
@@ -369,32 +374,27 @@ async function execute(submitting) {
 
 function renderProgress() {
   const s = stats();
-  $("progressSummary").innerHTML = [["Solved", `${s.solved}/${questions.length}`], ["Points", s.points], ["Completion", `${s.completion}%`], ["Total runs", s.attempts]]
-    .map(([label, value]) => `<div><span>${label}</span><strong>${value}</strong></div>`).join("");
+  const total = questions.length;
+  drawMuggu($("progressMuggu"), { size: 3, pattern: 10, filled: total ? s.solved / total : 0 });
+  $("progressSummary").textContent = `${s.solved} of ${total} problems solved, ${s.points} points, ${s.attempts} run${s.attempts === 1 ? "" : "s"}.`;
 
   const { length, today } = streak();
-  $("streakValue").textContent = `${length} day${length === 1 ? "" : "s"}`;
-  $("streakHint").textContent = !length ? "Run or submit a problem today to start your streak."
-    : today ? "You've practised today. Come back tomorrow to keep it going." : "Practise today to keep your streak.";
+  $("streakLine").textContent = !length ? "Run some code today to start a streak."
+    : `${length} day${length === 1 ? "" : "s"} in a row. ${today ? "You've practised today." : "Practise today to keep it going."}`;
 
-  const total = questions.length;
   $("achievementList").innerHTML = [
-    ["First Solve", "Solve your first problem", s.solved >= 1],
-    ["Problem Solver", "Solve 5 problems", s.solved >= 5],
-    ["Getting Serious", "Solve 10 problems", s.solved >= 10],
-    ["Halfway There", "Complete 50% of the lab", total > 0 && s.solved / total >= 0.5],
-    ["Persistent", "Attempt 10 problems", s.attempted >= 10],
-    ["Python Master", "Solve every problem", total > 0 && s.solved === total]
-  ].map(([title, text, earned]) => `
-    <div class="achievement ${earned ? "earned" : "locked"}">
-      <span class="achievement-icon">${earned ? "✓" : "○"}</span>
-      <div><strong>${title}</strong><small>${text}</small></div>
-    </div>`).join("");
+    ["First problem solved", s.solved >= 1],
+    ["5 problems solved", s.solved >= 5],
+    ["10 problems solved", s.solved >= 10],
+    ["10 problems tried", s.attempted >= 10],
+    ["Half the lab solved", total > 0 && s.solved / total >= 0.5],
+    ["Every problem solved", total > 0 && s.solved === total]
+  ].map(([title, earned]) => `<li class="${earned ? "earned" : ""}"><span class="dot ${earned ? "solved" : ""}"${earned ? ' role="img" aria-label="Done"' : ""}></span>${title}</li>`).join("");
 
   $("topicProgress").innerHTML = [...new Set(questions.map(q => q.topic))].map(topic => {
     const inTopic = questions.filter(q => q.topic === topic);
     const done = inTopic.filter(q => attempts[q.qid]?.solved).length;
-    return `<div class="topic-row"><div><span>${escapeHtml(topic)}</span><strong>${done}/${inTopic.length}</strong></div><div class="topic-track"><span style="width:${done / inTopic.length * 100}%"></span></div></div>`;
+    return `<div class="topic-row"><span>${escapeHtml(topic)}</span><div class="topic-track"><span style="width:${done / inTopic.length * 100}%"></span></div><span>${done}/${inTopic.length}</span></div>`;
   }).join("") || `<p class="muted">No topics yet.</p>`;
 }
 
@@ -417,9 +417,8 @@ function closeModals() {
 let boardRequest = 0;
 
 /** Open the shared list window and fill it when the data arrives. */
-async function openBoard(eyebrow, title, load) {
+async function openBoard(title, load) {
   const request = ++boardRequest;
-  $("boardEyebrow").textContent = eyebrow;
   $("boardTitle").textContent = title;
   $("boardBody").innerHTML = `<p class="muted">Loading…</p>`;
   openModal("boardModal");
@@ -439,12 +438,12 @@ function rankTable(rows, solvedOf) {
 }
 
 function openLeaderboard() {
-  openBoard("ALL STUDENTS", "Leaderboard", async () => {
+  openBoard("Leaderboard", async () => {
     if (session.demo) return `<p class="muted">The leaderboard needs Firebase to be set up.</p>`;
     const rows = await getLeaderboard();
     const button = onBoard
       ? `<p class="muted">Other students can see your name and points.</p><button class="ghost-btn" data-board="leave">Leave the leaderboard</button>`
-      : `<p class="muted">You're not listed. If you join, other students will see the name “${escapeHtml(session.name)}”, your points and your solved count.</p><button class="primary-btn small" data-board="join">Join the leaderboard</button>`;
+      : `<p class="muted">You're not listed. If you join, other students will see the name “${escapeHtml(session.name)}”, your points and your solved count.</p><button class="primary-btn" data-board="join">Join the leaderboard</button>`;
     return `${rankTable(rows, r => Number(r.solved) || 0)}<div class="board-foot">${button}</div>`;
   });
 }
@@ -470,22 +469,22 @@ async function changeBoard(action, button) {
 let contests = [];
 
 function openContests() {
-  openBoard("TIMED", "Contests", async () => {
+  openBoard("Contests", async () => {
     contests = await getContests();
     if (!contests.length) return `<p class="muted">No contests have been scheduled yet.</p>`;
     return contests.map(c => {
       const state = contestState(c);
       const minutes = Math.round((c.endAt - c.startAt) / 60000);
       const action = state === "live"
-        ? `<button class="primary-btn small" data-contest="play" data-id="${escapeHtml(c.id)}">Enter</button>`
+        ? `<button class="primary-btn" data-contest="play" data-id="${escapeHtml(c.id)}">Enter</button>`
         : state === "ended" ? `<button class="secondary-btn" data-contest="standings" data-id="${escapeHtml(c.id)}">Standings</button>` : "";
-      return `<div class="contest-row"><div><strong>${escapeHtml(c.title)}</strong><small>${formatDate(c.startAt)} · ${minutes} min · ${c.qids.length} problem${c.qids.length === 1 ? "" : "s"}</small></div><span class="tag ${state}">${{ live: "Live now", upcoming: "Upcoming", ended: "Finished" }[state]}</span>${action}</div>`;
+      return `<div class="contest-row"><div><strong>${escapeHtml(c.title)}</strong><small>${formatDate(c.startAt)}, ${minutes} minutes, ${c.qids.length} problem${c.qids.length === 1 ? "" : "s"}</small></div><span class="tag ${state}">${{ live: "Live now", upcoming: "Upcoming", ended: "Finished" }[state]}</span>${action}</div>`;
     }).join("") + `<p class="muted">When you enter a contest, other students can see your name and score. Hints are off during contests.</p>`;
   });
 }
 
 function openStandings(c) {
-  openBoard("STANDINGS", c.title, async () => rankTable(await getStandings(c.id), r => (r.solvedIds || []).length));
+  openBoard(`${c.title} standings`, async () => rankTable(await getStandings(c.id), r => (r.solvedIds || []).length));
 }
 
 async function enterContest(c, button) {
@@ -510,7 +509,7 @@ async function enterContest(c, button) {
 
 function showContest() {
   show($("contestBar"), Boolean(contest));
-  document.querySelector(".sidebar-heading .eyebrow").textContent = contest ? "CONTEST" : "PRACTICE";
+  $("listTitle").textContent = contest ? "Contest problems" : "Problems";
   if (contest) {
     $("contestTitle").textContent = contest.title;
     tickContest();
@@ -562,13 +561,7 @@ function scoreContest(played, question) {
 
 // ---------- Events ----------
 
-$("topicFilters").addEventListener("click", e => {
-  const button = e.target.closest("[data-topic]");
-  if (!button) return;
-  filter = button.dataset.topic;
-  renderFilters();
-  renderList();
-});
+$("topicFilter").addEventListener("change", e => { filter = e.target.value; renderList(); });
 $("problemList").addEventListener("click", e => {
   const button = e.target.closest("[data-qid]");
   if (button) selectQuestion(button.dataset.qid);

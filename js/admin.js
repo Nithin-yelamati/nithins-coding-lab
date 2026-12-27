@@ -88,7 +88,7 @@ function renderParticipants() {
       <td>${p.points}</td>
       <td>${p.attempts}</td>
       <td>${formatDate(p.lastActive)}</td>
-    </tr>`).join("") : `<tr><td colspan="6" class="empty">No participants found.</td></tr>`;
+    </tr>`).join("") : `<tr><td colspan="6" class="empty">No students found.</td></tr>`;
 }
 
 async function showDetail(id) {

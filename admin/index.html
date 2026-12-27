@@ -3,20 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Owner Dashboard · Nithin's Coding Lab</title>
-  <link rel="stylesheet" href="../css/admin.css?v=3">
-  <link rel="stylesheet" href="../css/app.css?v=3">
+  <title>Owner Dashboard | Nithin's Coding Lab</title>
+  <link rel="stylesheet" href="../css/app.css?v=4">
+  <link rel="stylesheet" href="../css/admin.css?v=4">
 </head>
 <body class="app-body">
   <div id="adminLogin" class="admin-login">
     <div class="admin-card">
-      <div class="brand-mark">PY</div>
-      <p class="eyebrow">OWNER ACCESS</p>
-      <h1>Dashboard</h1>
-      <p class="muted">Sign in with the Firebase admin account configured for this project.</p>
+      
+      <h1>Owner sign-in</h1>
+      <p class="muted">For the person who runs this lab. Students don't need this page.</p>
       <form id="adminLoginForm">
-        <input id="adminEmail" type="email" placeholder="Admin email" required>
-        <input id="adminPassword" type="password" placeholder="Password" required>
+        <input id="adminEmail" type="email" aria-label="Email" autocomplete="username" placeholder="Email" required>
+        <input id="adminPassword" type="password" aria-label="Password" autocomplete="current-password" placeholder="Password" required>
         <button class="primary-btn" type="submit">Sign in</button>
       </form>
       <p id="adminError" class="error-text"></p>
@@ -29,16 +28,27 @@
       <div class="topbar-right"><span id="adminEmailLabel" class="student-pill"></span><button id="signOut" class="ghost-btn">Sign out</button></div>
     </header>
     <main class="admin-main">
-      <div class="admin-title"><div><p class="eyebrow">OWNER DASHBOARD</p><h1>Participant activity</h1><p class="muted">Each guest session or Google account is one row. Turn on “Group same names” to combine them.</p></div><div class="question-manager-actions"><button id="exportCsv" class="secondary-btn">Export CSV</button><button id="refreshData" class="secondary-btn">Refresh</button></div></div>
+      <div class="admin-title"><div><h1>Your lab</h1><p class="muted">Each guest session or Google account is one row. Turn on “Group same names” to combine them.</p></div><div class="question-manager-actions"><button id="exportCsv" class="secondary-btn">Export CSV</button><button id="refreshData" class="secondary-btn">Refresh</button></div></div>
       <p id="adminNotice" class="error-text" role="status"></p>
       <section class="stats-grid">
-        <div class="stat-card"><span>Participants</span><strong id="statParticipants">0</strong></div>
+        <div class="stat-card"><span>Students</span><strong id="statParticipants">0</strong></div>
         <div class="stat-card"><span>Active today</span><strong id="statActive">0</strong></div>
         <div class="stat-card"><span>Problems solved</span><strong id="statSolved">0</strong></div>
         <div class="stat-card"><span>Avg. completion</span><strong id="statCompletion">0%</strong></div>
       </section>
+      <section class="table-card">
+        <div class="table-head"><h2>Students</h2><div class="question-manager-actions"><label class="check"><input id="groupNames" type="checkbox"> Group same names</label><input id="searchParticipants" aria-label="Search participants" placeholder="Search name…"></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Name</th><th>Progress</th><th>Solved</th><th>Points</th><th>Runs</th><th>Last active</th></tr></thead><tbody id="participantsTable"></tbody></table></div>
+      </section>
+
+      <section id="detailCard" class="table-card hidden">
+        <div class="table-head"><div><h2 id="detailName">—</h2></div><button id="closeDetail" class="ghost-btn">Close</button></div>
+        <div id="detailSummary" class="detail-summary"></div>
+        <div class="table-wrap"><table><thead><tr><th>Question</th><th>Opened</th><th>Runs</th><th>Status</th><th>Last attempt</th></tr></thead><tbody id="detailTable"></tbody></table></div>
+      </section>
+
       <section class="table-card question-manager">
-        <div class="table-head"><div><p class="eyebrow">QUESTION BANK</p><h2>Manage questions</h2><p class="muted small-note">Questions are stored in Firestore so changes appear for students without editing GitHub files.</p></div><div class="question-manager-actions"><button id="seedQuestions" class="secondary-btn">Import starter questions</button><button id="openQuestionForm" class="primary-btn small">+ Add question</button></div></div>
+        <div class="table-head"><div><h2>Questions</h2><p class="muted small-note">Changes here reach students straight away.</p></div><div class="question-manager-actions"><button id="seedQuestions" class="secondary-btn">Import starter questions</button><button id="openQuestionForm" class="primary-btn">Add question</button></div></div>
         <div id="questionForm" class="question-form hidden">
           <h3 id="questionFormTitle">Add question</h3>
           <div class="form-grid">
@@ -55,7 +65,7 @@ Output: ..."></textarea></label>
           </div>
           <label>Notes for students<textarea id="qConstraints" rows="3" placeholder="One note per line"></textarea></label>
           <label>Starter code<textarea id="qStarter" rows="7" class="code-input" placeholder="# Write your solution here"></textarea></label>
-          <div class="tests-head"><div><strong>Test cases</strong><p class="muted small-note">Submit runs the code once per test. Students see visible tests; hidden ones only show pass or fail.</p></div><button id="addTest" type="button" class="secondary-btn">+ Add test</button></div>
+          <div class="tests-head"><div><strong>Test cases</strong><p class="muted small-note">Submit runs the code once per test. Students see visible tests; hidden ones only show pass or fail.</p></div><button id="addTest" type="button" class="secondary-btn">Add test</button></div>
           <div id="testRows"></div>
           <div class="form-actions"><button id="cancelQuestion" class="ghost-btn">Cancel</button><button id="saveQuestion" class="primary-btn">Save question</button></div>
           <p id="questionFormError" class="error-text"></p>
@@ -64,7 +74,7 @@ Output: ..."></textarea></label>
       </section>
 
       <section class="table-card">
-        <div class="table-head"><div><p class="eyebrow">TIMED</p><h2>Contests</h2></div><button id="openContestForm" class="primary-btn small">+ New contest</button></div>
+        <div class="table-head"><div><h2>Contests</h2></div><button id="openContestForm" class="primary-btn">New contest</button></div>
         <form id="contestForm" class="question-form hidden">
           <div class="form-grid three">
             <label>Title<input id="cTitle" maxlength="100" required placeholder="Sunday Python Sprint"></label>
@@ -78,18 +88,8 @@ Output: ..."></textarea></label>
         <div class="table-wrap"><table><thead><tr><th>Contest</th><th>Starts</th><th>Length</th><th>Questions</th><th>Status</th><th>Actions</th></tr></thead><tbody id="contestsTable"></tbody></table></div>
         <div id="standings" class="standings hidden"></div>
       </section>
-
-      <section class="table-card">
-        <div class="table-head"><h2>Participants</h2><div class="question-manager-actions"><label class="check"><input id="groupNames" type="checkbox"> Group same names</label><input id="searchParticipants" aria-label="Search participants" placeholder="Search name…"></div></div>
-        <div class="table-wrap"><table><thead><tr><th>Name</th><th>Progress</th><th>Solved</th><th>Points</th><th>Runs</th><th>Last active</th></tr></thead><tbody id="participantsTable"></tbody></table></div>
-      </section>
-      <section id="detailCard" class="table-card hidden">
-        <div class="table-head"><div><p class="eyebrow">PARTICIPANT</p><h2 id="detailName">—</h2></div><button id="closeDetail" class="ghost-btn">Close</button></div>
-        <div id="detailSummary" class="detail-summary"></div>
-        <div class="table-wrap"><table><thead><tr><th>Question</th><th>Opened</th><th>Runs</th><th>Status</th><th>Last attempt</th></tr></thead><tbody id="detailTable"></tbody></table></div>
-      </section>
     </main>
   </div>
-  <script type="module" src="../js/admin.js?v=3"></script>
+  <script type="module" src="../js/admin.js?v=4"></script>
 </body>
 </html>
