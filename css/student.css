@@ -149,3 +149,6 @@ body { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; 
 .explanation { margin-top: 12px; }
 #topicProgress h4 { margin: 10px 0 2px; font-weight: 400; color: var(--soft); }
 #topicProgress h4:first-child { margin-top: 0; }
+.track-tabs { gap: 16px; }
+.track-tabs button { white-space: nowrap; }
+.track-tabs span { font-size: 14px; font-weight: 400; color: var(--soft); }

@@ -179,7 +179,12 @@ function setTrack(next) {
 }
 
 function renderList() {
-  document.querySelectorAll("[data-track]").forEach(b => b.setAttribute("aria-pressed", b.dataset.track === track));
+  document.querySelectorAll("[data-track]").forEach(b => {
+    const inTrack = questions.filter(q => q.track === b.dataset.track);
+    b.setAttribute("aria-pressed", b.dataset.track === track);
+    b.querySelector("span").textContent = `${inTrack.filter(q => attempts[q.qid]?.solved).length}/${inTrack.length}`;
+  });
+  show($("progressText"), Boolean(contest));
   const term = searchTerm.trim().toLowerCase();
   const visible = activeQuestions().filter(q =>
     (filter === "All" || q.topic === filter) &&
@@ -192,7 +197,7 @@ function renderList() {
       <span class="dot ${isSolved(q.qid) ? "solved" : ""}"${isSolved(q.qid) ? ' role="img" aria-label="Solved"' : ""}></span>
       <span class="title">${escapeHtml(q.title)}</span>
       ${q.difficulty === "Easy" ? "" : `<span class="difficulty ${q.difficulty.toLowerCase()}">${q.difficulty}</span>`}
-    </button>`).join("")}`).join("") || `<p class="empty-problems">Nothing matches. Try a different word or topic.</p>`;
+    </button>`).join("")}`).join("") || `<p class="empty-problems">${activeQuestions().length ? "Nothing matches. Try a different word or topic." : "No problems here yet."}</p>`;
 
   const all = activeQuestions();
   $("progressText").textContent = `${all.filter(q => isSolved(q.qid)).length}/${all.length}`;
@@ -587,7 +592,7 @@ function scoreContest(played, question) {
 
 $("topicFilter").addEventListener("change", e => { filter = e.target.value; renderList(); });
 $("trackTabs").addEventListener("click", e => {
-  const chosen = e.target.dataset.track;
+  const chosen = e.target.closest("[data-track]")?.dataset.track;
   if (!chosen || chosen === track) return;
   if (isBusy()) return toast("Wait for the current run to finish, or press Stop.");
   setTrack(chosen);

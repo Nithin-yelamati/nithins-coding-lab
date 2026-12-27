@@ -302,8 +302,9 @@ export async function getParticipants() {
 
 // ---------- Question bank ----------
 
+// "no-cache" checks for a newer file first, so an import never uses an old saved copy.
 async function starterQuestions() {
-  const response = await fetch(new URL("../data/questions.json", import.meta.url));
+  const response = await fetch(new URL("../data/questions.json", import.meta.url), { cache: "no-cache" });
   if (!response.ok) throw new Error("Could not load the starter questions.");
   return response.json();
 }
