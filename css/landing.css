@@ -51,3 +51,6 @@
   .demo { grid-template-columns: 1fr; }
   .muggu-note { flex-direction: column; gap: 12px; }
 }
+#topicIndex h3 { font: 400 28px/1.2 var(--serif); color: var(--neel); margin-bottom: 18px; }
+#topicIndex h3:not(:first-child) { margin-top: 28px; }
+.topic-index strong { font-size: 21px; }

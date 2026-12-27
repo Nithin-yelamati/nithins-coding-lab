@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Owner Dashboard | Nithin's Coding Lab</title>
-  <link rel="stylesheet" href="../css/app.css?v=5">
-  <link rel="stylesheet" href="../css/admin.css?v=5">
+  <link rel="stylesheet" href="../css/app.css?v=6">
+  <link rel="stylesheet" href="../css/admin.css?v=6">
 </head>
 <body class="app-body">
   <div id="adminLogin" class="admin-login">
@@ -50,15 +50,21 @@
           <div class="form-grid">
             <label>Question ID<input id="qId" maxlength="30" placeholder="PY007"></label>
             <label>Title<input id="qTitle" maxlength="120" placeholder="Check Prime Number"></label>
+            <label>Set<select id="qTrack"><option value="beginner">Beginner</option><option value="challenge">Challenges</option></select></label>
             <label>Topic<input id="qTopic" maxlength="50" placeholder="Loops"></label>
             <label>Difficulty<select id="qDifficulty"><option>Easy</option><option>Medium</option><option>Hard</option></select></label>
           </div>
           <label>Description<textarea id="qDescription" rows="4" placeholder="Write the problem description. Basic HTML is allowed."></textarea></label>
           <div class="form-grid two">
+            <label>Input format (optional)<textarea id="qInput" rows="2"></textarea></label>
+            <label>Output format (optional)<textarea id="qOutput" rows="2"></textarea></label>
+          </div>
+          <div class="form-grid two">
             <label>Example<textarea id="qExample" rows="4" placeholder="Input: ...
 Output: ..."></textarea></label>
             <label>Hints<textarea id="qHints" rows="4" placeholder="One hint per line, gentle ones first"></textarea></label>
           </div>
+          <label>Explanation of the example (optional)<textarea id="qExplain" rows="2"></textarea></label>
           <label>Notes for students<textarea id="qConstraints" rows="3" placeholder="One note per line"></textarea></label>
           <label>Starter code<textarea id="qStarter" rows="7" class="code-input" placeholder="# Write your solution here"></textarea></label>
           <div class="tests-head"><div><strong>Test cases</strong><p class="muted small-note">Submit runs the code once per test. Students see visible tests; hidden ones only show pass or fail.</p></div><button id="addTest" type="button" class="secondary-btn">Add test</button></div>
@@ -66,7 +72,7 @@ Output: ..."></textarea></label>
           <div class="form-actions"><button id="cancelQuestion" class="ghost-btn">Cancel</button><button id="saveQuestion" class="primary-btn">Save question</button></div>
           <p id="questionFormError" class="error-text"></p>
         </div>
-        <div class="table-wrap question-list"><table><thead><tr><th>ID</th><th>Question</th><th>Topic</th><th>Difficulty</th><th>Tests</th><th>Actions</th></tr></thead><tbody id="questionsTable"></tbody></table></div>
+        <div class="table-wrap question-list"><table><thead><tr><th>ID</th><th>Question</th><th>Set</th><th>Topic</th><th>Difficulty</th><th>Tests</th><th>Actions</th></tr></thead><tbody id="questionsTable"></tbody></table></div>
       </section>
 
       <section class="table-card">
@@ -86,6 +92,6 @@ Output: ..."></textarea></label>
       </section>
     </main>
   </div>
-  <script type="module" src="../js/admin.js?v=5"></script>
+  <script type="module" src="../js/admin.js?v=6"></script>
 </body>
 </html>

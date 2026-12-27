@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Practice | Nithin's Coding Lab</title>
-  <link rel="stylesheet" href="../css/app.css?v=5">
-  <link rel="stylesheet" href="../css/student.css?v=5">
+  <link rel="stylesheet" href="../css/app.css?v=6">
+  <link rel="stylesheet" href="../css/student.css?v=6">
 </head>
 <body class="app-body">
   <header class="topbar">
@@ -28,6 +28,10 @@
         <div class="contest-actions"><button id="contestStandings">Standings</button><button id="leaveContest">Leave contest</button></div>
       </div>
       <div class="sidebar-heading"><h2 id="listTitle">Problems</h2><span id="progressText" class="progress-count">0/0</span></div>
+      <div id="trackTabs" class="track-tabs" role="group" aria-label="Problem set">
+        <button data-track="beginner">Beginner</button>
+        <button data-track="challenge">Challenges</button>
+      </div>
       <div class="sidebar-tools">
         <input id="problemSearch" type="search" aria-label="Search problems" placeholder="Search" autocomplete="off">
         <select id="topicFilter" aria-label="Topic"></select>
@@ -41,9 +45,12 @@
         <p class="problem-facts"><span id="problemDifficulty" class="difficulty"></span><span id="problemPoints"></span><span>Time <span id="problemTimer">00:00</span></span></p>
       </div>
       <article id="problemDescription" class="problem-content"></article>
+      <div id="inputWrap"><h3>Input</h3><p id="inputFormat"></p></div>
+      <div id="outputWrap"><h3>Output</h3><p id="outputFormat"></p></div>
       <h3>Example</h3>
       <pre id="exampleBlock"></pre>
-      <div id="constraintsWrap"><h3>Keep in mind</h3><ul id="constraintsBlock"></ul></div>
+      <p id="explanation" class="explanation"></p>
+      <div id="constraintsWrap"><h3 id="constraintsTitle">Keep in mind</h3><ul id="constraintsBlock"></ul></div>
       <section id="hintBox" class="hint-box" aria-label="Hints">
         <div class="hint-head"><button id="showHint" class="text-btn">Show a hint</button><button id="askAI" class="text-btn hidden">Ask AI</button></div>
         <ol id="hintList"></ol>
@@ -102,6 +109,6 @@
   </div>
 
   <div id="toast" class="toast" role="status"></div>
-  <script type="module" src="../js/student.js?v=5"></script>
+  <script type="module" src="../js/student.js?v=6"></script>
 </body>
 </html>

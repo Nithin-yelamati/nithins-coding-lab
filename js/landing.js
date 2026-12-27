@@ -94,15 +94,22 @@ redraw();
 // ---------- Topics, from the starter questions ----------
 
 fetch("data/questions.json").then(r => r.json()).then(questions => {
-  const list = document.querySelector("#topicIndex");
-  for (const topic of new Set(questions.map(q => q.topic))) {
-    const titles = questions.filter(q => q.topic === topic).map(q => q.title);
-    const item = document.createElement("li");
-    const name = document.createElement("strong");
-    const detail = document.createElement("span");
-    name.textContent = topic;
-    detail.textContent = `${titles.length} problems, starting with ${titles[0]}`;
-    item.append(name, detail);
-    list.append(item);
+  for (const [track, title] of [["beginner", "Beginner"], ["challenge", "Challenges"]]) {
+    const inTrack = questions.filter(q => q.track === track);
+    const heading = document.createElement("h3");
+    const list = document.createElement("ul");
+    heading.textContent = title;
+    list.className = "topic-index";
+    for (const topic of new Set(inTrack.map(q => q.topic))) {
+      const titles = inTrack.filter(q => q.topic === topic).map(q => q.title);
+      const item = document.createElement("li");
+      const name = document.createElement("strong");
+      const detail = document.createElement("span");
+      name.textContent = topic;
+      detail.textContent = `${titles.length} problems, starting with ${titles[0]}`;
+      item.append(name, detail);
+      list.append(item);
+    }
+    document.querySelector("#topicIndex").append(heading, list);
   }
 }).catch(error => console.warn(error));

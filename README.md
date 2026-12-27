@@ -8,7 +8,8 @@ Learn Python by solving problems in the browser.
 
 **Students**
 - Start with just a name, or sign in with Google to keep progress on every device
-- 45 problems across 8 topics, each checked against several visible and hidden tests
+- Two sets: 45 Beginner problems, and 45 Challenges in the style of coding rounds (arrays, stacks, binary search, dynamic programming, graphs and more)
+- Every answer is checked against several visible and hidden tests
 - Code editor with highlighting, line numbers and auto-indent
 - Python runs in a Web Worker with a 6-second limit and a Stop button, so an endless loop can't freeze the page
 - Step-by-step hints, plain-English error explanations and optional AI help

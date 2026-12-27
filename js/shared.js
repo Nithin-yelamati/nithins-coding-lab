@@ -1,6 +1,8 @@
 // Helpers used by both the student lab and the owner dashboard.
 export const POINTS = { Easy: 10, Medium: 20, Hard: 30 };
-export const pointsFor = q => POINTS[q?.difficulty] || 10;
+// Challenge problems are worth double.
+export const pointsFor = q => (POINTS[q?.difficulty] || 10) * (q?.track === "challenge" ? 2 : 1);
+export const TRACKS = { beginner: "Beginner", challenge: "Challenges" };
 
 export function escapeHtml(text) {
   return String(text ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[c]));
@@ -24,7 +26,11 @@ export function normaliseQuestion(q) {
     title: String(q.title ?? q.qid),
     topic: String(q.topic ?? "Other"),
     difficulty: POINTS[q.difficulty] ? q.difficulty : "Easy",
+    track: TRACKS[q.track] ? q.track : "beginner",
     description: read(q.description),
+    inputFormat: String(q.inputFormat ?? ""),
+    outputFormat: String(q.outputFormat ?? ""),
+    explanation: String(q.explanation ?? ""),
     example: read(q.example),
     starterCode: read(q.starterCode),
     constraints: Array.isArray(q.constraints) ? q.constraints : [],

@@ -4,7 +4,7 @@ import {
   getQuestions, saveQuestion, deleteQuestion, importStarterQuestions,
   getContests, createContest, deleteContest, getStandings
 } from "../firebase/firebase-service.js";
-import { escapeHtml, normaliseQuestion, sortQuestions, toDate, formatDate, pointsFor, contestState } from "./shared.js";
+import { escapeHtml, normaliseQuestion, sortQuestions, toDate, formatDate, pointsFor, TRACKS, contestState } from "./shared.js";
 
 const $ = id => document.getElementById(id);
 const show = (el, visible) => el.classList.toggle("hidden", !visible);
@@ -153,11 +153,12 @@ async function loadQuestions() {
     <tr>
       <td><code>${escapeHtml(q.qid)}</code></td>
       <td><strong>${escapeHtml(q.title)}</strong></td>
+      <td>${TRACKS[q.track]}</td>
       <td>${escapeHtml(q.topic)}</td>
       <td><span class="difficulty ${q.difficulty.toLowerCase()}">${escapeHtml(q.difficulty)}</span></td>
       <td>${q.tests.length}</td>
       <td><div class="row-actions"><button class="secondary-btn" data-edit="${escapeHtml(q.qid)}">Edit</button><button class="danger-btn" data-delete="${escapeHtml(q.qid)}">Delete</button></div></td>
-    </tr>`).join("") : `<tr><td colspan="6" class="empty">Your question bank is empty, so students see the built-in starter questions. Import them to edit them here.</td></tr>`;
+    </tr>`).join("") : `<tr><td colspan="7" class="empty">Your question bank is empty, so students see the built-in starter questions. Import them to edit them here.</td></tr>`;
 }
 
 function addTestRow(test = { input: "", expected: "", hidden: false }) {
@@ -181,6 +182,10 @@ function openQuestionForm(question = null) {
   $("qId").disabled = Boolean(question);
   $("qTitle").value = question?.title || "";
   $("qTopic").value = question?.topic || "";
+  $("qTrack").value = question?.track || "beginner";
+  $("qInput").value = question?.inputFormat || "";
+  $("qOutput").value = question?.outputFormat || "";
+  $("qExplain").value = question?.explanation || "";
   $("qDifficulty").value = question?.difficulty || "Easy";
   $("qDescription").value = question?.description || "";
   $("qExample").value = question?.example || "";
@@ -209,6 +214,10 @@ async function submitQuestion() {
     qid, v: 2, tests,
     title: $("qTitle").value.trim(),
     topic: $("qTopic").value.trim(),
+    track: $("qTrack").value,
+    inputFormat: $("qInput").value.trim(),
+    outputFormat: $("qOutput").value.trim(),
+    explanation: $("qExplain").value.trim(),
     difficulty: $("qDifficulty").value,
     description: $("qDescription").value.trim(),
     example: $("qExample").value.trim(),

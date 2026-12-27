@@ -140,3 +140,12 @@ body { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; 
 @media (max-width: 460px) {
   .achievement-list { columns: 1; }
 }
+
+/* Beginner and Challenges */
+.track-tabs { display: flex; gap: 20px; margin: 0 20px 14px; border-bottom: 1px solid var(--line); }
+.track-tabs button { border: 0; background: none; padding: 5px 0 7px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: var(--soft); }
+.track-tabs button:hover { color: var(--neel); }
+.track-tabs button[aria-pressed=true] { color: var(--ink); font-weight: 600; border-bottom-color: var(--turmeric); }
+.explanation { margin-top: 12px; }
+#topicProgress h4 { margin: 10px 0 2px; font-weight: 400; color: var(--soft); }
+#topicProgress h4:first-child { margin-top: 0; }

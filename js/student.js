@@ -8,7 +8,7 @@ import { runPython, stop, warmUp, isBusy, isReady } from "./runner.js";
 import { explainError, askAI, aiEnabled } from "./hints.js";
 import {
   escapeHtml, normaliseQuestion, sortQuestions, safeHtml, tidyOutput,
-  pointsFor, formatDate, formatSeconds, contestState
+  TRACKS, pointsFor, formatDate, formatSeconds, contestState
 } from "./shared.js";
 import { drawMuggu } from "./muggu.js";
 import { createEditor } from "../vendor/editor.js";
@@ -24,6 +24,7 @@ let current = null;
 let attempts = {};
 let contest = null; // the contest being played, with its entry
 let onBoard = false;
+let track = "beginner";
 let filter = "All";
 let searchTerm = "";
 let hintsShown = 0;
@@ -75,7 +76,7 @@ function inBackground(promise, message = "Could not save online. Your work is st
 
 const activeQuestions = () => contest
   ? contest.qids.map(id => questions.find(q => q.qid === id)).filter(Boolean)
-  : questions;
+  : questions.filter(q => q.track === track);
 const isSolved = qid => contest ? contest.entry.solvedIds.includes(qid) : Boolean(attempts[qid]?.solved);
 
 function stats() {
@@ -169,7 +170,16 @@ function renderFilters() {
   $("topicFilter").value = filter;
 }
 
+function setTrack(next) {
+  track = next;
+  writeLocal("track", track);
+  filter = "All";
+  $("problemSearch").value = searchTerm = "";
+  renderFilters();
+}
+
 function renderList() {
+  document.querySelectorAll("[data-track]").forEach(b => b.setAttribute("aria-pressed", b.dataset.track === track));
   const term = searchTerm.trim().toLowerCase();
   const visible = activeQuestions().filter(q =>
     (filter === "All" || q.topic === filter) &&
@@ -208,6 +218,13 @@ function selectQuestion(qid) {
   $("problemPoints").textContent = `${pointsFor(current)} points`;
   $("problemDescription").innerHTML = safeHtml(current.description);
   $("exampleBlock").textContent = current.example || "No example provided.";
+  for (const part of ["input", "output"]) {
+    $(`${part}Format`).innerHTML = safeHtml(current[`${part}Format`]);
+    show($(`${part}Wrap`), Boolean(current[`${part}Format`]));
+  }
+  $("explanation").textContent = current.explanation;
+  show($("explanation"), Boolean(current.explanation));
+  $("constraintsTitle").textContent = current.track === "challenge" ? "Limits" : "Keep in mind";
   $("constraintsBlock").innerHTML = current.constraints.map(c => `<li>${safeHtml(c)}</li>`).join("");
   show($("constraintsWrap"), current.constraints.length > 0);
 
@@ -391,10 +408,14 @@ function renderProgress() {
     ["Every problem solved", total > 0 && s.solved === total]
   ].map(([title, earned]) => `<li class="${earned ? "earned" : ""}"><span class="dot ${earned ? "solved" : ""}"${earned ? ' role="img" aria-label="Done"' : ""}></span>${title}</li>`).join("");
 
-  $("topicProgress").innerHTML = [...new Set(questions.map(q => q.topic))].map(topic => {
-    const inTopic = questions.filter(q => q.topic === topic);
-    const done = inTopic.filter(q => attempts[q.qid]?.solved).length;
-    return `<div class="topic-row"><span>${escapeHtml(topic)}</span><div class="topic-track"><span style="width:${done / inTopic.length * 100}%"></span></div><span>${done}/${inTopic.length}</span></div>`;
+  $("topicProgress").innerHTML = Object.entries(TRACKS).map(([key, name]) => {
+    const inTrack = questions.filter(q => q.track === key);
+    if (!inTrack.length) return "";
+    return `<h4>${name}</h4>` + [...new Set(inTrack.map(q => q.topic))].map(topic => {
+      const inTopic = inTrack.filter(q => q.topic === topic);
+      const done = inTopic.filter(q => attempts[q.qid]?.solved).length;
+      return `<div class="topic-row"><span>${escapeHtml(topic)}</span><div class="topic-track"><span style="width:${done / inTopic.length * 100}%"></span></div><span>${done}/${inTopic.length}</span></div>`;
+    }).join("");
   }).join("") || `<p class="muted">No topics yet.</p>`;
 }
 
@@ -509,6 +530,7 @@ async function enterContest(c, button) {
 
 function showContest() {
   show($("contestBar"), Boolean(contest));
+  show($("trackTabs"), !contest);
   $("listTitle").textContent = contest ? "Contest problems" : "Problems";
   if (contest) {
     $("contestTitle").textContent = contest.title;
@@ -537,6 +559,8 @@ function leaveContest() {
   pauseTimer();
   const qid = current?.qid;
   contest = null;
+  const left = questions.find(q => q.qid === qid);
+  if (left) track = left.track;
   showContest();
   selectQuestion(qid || questions[0]?.qid);
 }
@@ -562,6 +586,14 @@ function scoreContest(played, question) {
 // ---------- Events ----------
 
 $("topicFilter").addEventListener("change", e => { filter = e.target.value; renderList(); });
+$("trackTabs").addEventListener("click", e => {
+  const chosen = e.target.dataset.track;
+  if (!chosen || chosen === track) return;
+  if (isBusy()) return toast("Wait for the current run to finish, or press Stop.");
+  setTrack(chosen);
+  selectQuestion((activeQuestions().find(q => !isSolved(q.qid)) || activeQuestions()[0])?.qid);
+  renderList();
+});
 $("problemList").addEventListener("click", e => {
   const button = e.target.closest("[data-qid]");
   if (button) selectQuestion(button.dataset.qid);
@@ -656,8 +688,11 @@ async function start() {
   ]);
   questions = sortQuestions(bank.map(normaliseQuestion));
   attempts = Object.fromEntries((rows || []).map(({ id, ...row }) => [id, row]));
+  track = TRACKS[readLocal("track", "")] ? readLocal("track", "") : "beginner";
+  if (!activeQuestions().length) track = questions[0]?.track || "beginner";
   renderFilters();
-  selectQuestion((questions.find(q => !attempts[q.qid]?.solved) || questions[0])?.qid);
+  selectQuestion((activeQuestions().find(q => !isSolved(q.qid)) || activeQuestions()[0])?.qid);
+  renderList();
 
   onBoard = await isOnLeaderboard(session.uid).catch(() => false);
   // Never overwrite saved totals when the earlier progress could not be read.
