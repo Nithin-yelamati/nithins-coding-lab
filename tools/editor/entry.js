@@ -24,7 +24,31 @@ const look = EditorView.theme({
   ".cm-activeLineGutter": { backgroundColor: "transparent", color: "#1b1c3a" }
 });
 
-export function createEditor({ parent, onChange, onSubmit, label }) {
+// Students type their own solutions. Text copied inside this editor can be pasted back;
+// text from anywhere else can't. Phone keyboards can insert clipboard text without a paste
+// event, so one sudden long insertion counts as a paste too.
+const LONGEST_TYPED = 60;
+const squash = text => text.replace(/\s+/g, " ").trim();
+let ownText = ""; // the last text copied or cut here, kept when another problem opens
+
+function rememberCopy(event, view) {
+  const { state } = view;
+  const picked = state.selection.ranges.filter(r => !r.empty).map(r => state.sliceDoc(r.from, r.to));
+  // With nothing selected, the editor copies the whole line.
+  ownText = squash(picked.length ? picked.join("\n") : state.selection.ranges.map(r => state.doc.lineAt(r.head).text).join("\n"));
+}
+
+function isOutsideText(tr) {
+  if (!tr.docChanged || !tr.isUserEvent("input")) return false;
+  const pasted = tr.isUserEvent("input.paste") || tr.isUserEvent("input.drop");
+  const pieces = [];
+  tr.changes.iterChanges((fromA, toA, fromB, toB, inserted) => pieces.push(inserted.toString()));
+  const added = squash(pieces.join("\n"));
+  if (!added || added === ownText) return false;
+  return pasted || pieces.some(text => squash(text).length > LONGEST_TYPED);
+}
+
+export function createEditor({ parent, onChange, onSubmit, onPasteBlocked, label }) {
   let quiet = false;
   const make = doc => EditorState.create({
     doc,
@@ -38,6 +62,12 @@ export function createEditor({ parent, onChange, onSubmit, label }) {
       look,
       syntaxHighlighting(colours),
       EditorView.contentAttributes.of({ "aria-label": label }),
+      EditorView.domEventObservers({ copy: rememberCopy, cut: rememberCopy }),
+      EditorState.transactionFilter.of(tr => {
+        if (!onPasteBlocked || !isOutsideText(tr)) return tr;
+        onPasteBlocked();
+        return [];
+      }),
       EditorView.updateListener.of(u => { if (u.docChanged && !quiet) onChange(); })
     ]
   });

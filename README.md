@@ -30,6 +30,7 @@ Learn Python by solving problems in the browser.
 - Every answer is checked against several visible and hidden tests
 - Code editor with highlighting, line numbers and auto-indent
 - Python runs in a Web Worker with a 6-second limit and a Stop button, so an endless loop can't freeze the page
+- Questions can't be copied, and code from outside can't be pasted into the editor, so students write their own answers
 - Step-by-step hints, plain-English error explanations and optional AI help
 - Streak, points, achievements, topic progress, an opt-in leaderboard and timed contests
 
@@ -86,5 +87,7 @@ There is no build step for the site itself.
 The pattern on the home page is a muggu, drawn by `js/muggu.js`. Colours come from muggu powders. Type is Tiro Telugu, Anek Latin and Red Hat Mono, stored in `fonts/` under the SIL Open Font License.
 
 ## Limits
+
+Blocking copy and paste makes cheating slower, not impossible. A student can still photograph a question, use developer tools, or type out code from another screen.
 
 Code is judged in the student's own browser. A student with developer tools can read the hidden tests or send a false score. That is fine for practice and friendly contests, but not for graded exams, which need judging on a server.

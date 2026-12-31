@@ -38,7 +38,8 @@ const editor = createEditor({
   parent: $("codeEditor"),
   label: "Python code editor",
   onChange: scheduleSave,
-  onSubmit: () => execute(true)
+  onSubmit: () => execute(true),
+  onPasteBlocked: () => toast("Pasting code from outside is turned off. Type your own solution here.")
 });
 
 // ---------- Small helpers ----------
@@ -587,6 +588,26 @@ function scoreContest(played, question) {
     "Your contest score was not saved. Submit again."
   );
 }
+
+// ---------- No copying questions ----------
+
+// This slows down copying a question into an AI chat. It can't stop a photo or developer tools.
+const questionPanel = document.querySelector(".problem-panel");
+
+function blockQuestionCopy(event) {
+  event.preventDefault();
+  toast("Copying questions is turned off. Try it yourself first, or use a hint.");
+}
+
+document.addEventListener("copy", event => {
+  const selection = document.getSelection();
+  const inQuestion = questionPanel.contains(event.target)
+    || (selection.rangeCount > 0 && !selection.isCollapsed && selection.getRangeAt(0).intersectsNode(questionPanel));
+  // Copying inside the editor or a text box is fine.
+  if (inQuestion && !event.target.closest?.("#codeEditor, input, textarea")) blockQuestionCopy(event);
+});
+questionPanel.addEventListener("contextmenu", blockQuestionCopy);
+questionPanel.addEventListener("dragstart", event => event.preventDefault());
 
 // ---------- Events ----------
 
