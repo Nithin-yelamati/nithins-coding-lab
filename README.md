@@ -4,6 +4,24 @@ Learn Python by solving problems in the browser.
 
 **Live:** https://nithin-yelamati.github.io/nithins-coding-lab/
 
+## Screenshots
+
+![Home page with a muggu drawn by code](docs/images/home.png)
+
+**Solve a problem and see every test**
+
+![An accepted answer with 4 of 4 tests passed](docs/images/accepted.png)
+
+| A hidden test catches a small mistake | An endless loop is stopped and explained |
+|---|---|
+| ![3 of 4 tests passed, one hidden test failed](docs/images/hidden-test-failed.png) | ![Output stopped with a plain-English explanation](docs/images/endless-loop.png) |
+
+**Your muggu fills in as you solve problems**
+
+![Progress by topic, with points and a streak](docs/images/progress.png)
+
+<sub>Taken from a local copy with a test student, so sign-in with Google isn't shown.</sub>
+
 ## Features
 
 **Students**
